@@ -117,7 +117,10 @@ small { color: var(--soft); font-size: 13px; font-weight: 400; }
 
 /* Phones: the week picker shares the first line with the title */
 @media (max-width: 699px) {
-  .weeks { flex: 1 1 0; }
+  .weeks { flex: 1 1 calc(100% - 60px); }
+  .top { column-gap: 8px; }
+  .saver { font-size: 13px; }
+  #status { font-size: 12px; }
   .weeks select { flex: 1 1 0; min-width: 0; max-width: none; }
 }
 /* iPad upright: two columns of cards */
