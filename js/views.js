@@ -1,6 +1,6 @@
 // Builds the HTML for each part of the screen.
-import { chanceAt, esc, percents, periodName, shortPlay, timeLeft } from "./data.js?v=6329663c";
-import { teamColors } from "./colors.js?v=6329663c";
+import { chanceAt, esc, percents, periodName, shortPlay, timeLeft } from "./data.js?v=da7c8343";
+import { teamColors } from "./colors.js?v=da7c8343";
 
 const logo = (t, size = 44) => t.logo
   ? `<img class="logo" src="${esc(t.logo)}" alt="" width="${size}" height="${size}" decoding="async">`

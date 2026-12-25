@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import * as data from "../js/data.js";
 import * as views from "../js/views.js";
 import { contrast, separation, teamColors } from "../js/colors.js";
-import { range, spread, thin } from "../js/chart.js";
+import { bars, range, spread, thin } from "../js/chart.js";
 import { check } from "../stamp.mjs";
+import { tradeFeed } from "../js/feed.js";
 import { canSpoil, delayLine, held, holdBack } from "../js/delay.js";
 
 const load = (n) => JSON.parse(readFileSync(new URL(`fixtures/${n}.json`, import.meta.url)));
@@ -185,4 +186,59 @@ test("every element the app looks up exists in the page", () => {
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   for (const [, id] of app.matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(page.includes(`id="${id}"`), id);
+});
+
+test("trades become dollars, and a fresh download never counts one twice", () => {
+  const { trades, next } = data.parseTrades({
+    data: [{ timestamp: 20, size: 400, price: 0.5 }, { timestamp: 10, size: 1000, price: 0.25 }],
+    pagination: { next_cursor: "abc" },
+  });
+  assert.deepEqual(trades, [[20000, 200], [10000, 250]]);
+  assert.equal(next, "abc");
+  assert.deepEqual(data.parseTrades({}), { trades: [], next: null });
+  assert.deepEqual(data.mergeTrades([[1, 5], [9, 5]], [[8, 7], [9, 5], [12, 6]]), [[1, 5], [9, 5], [12, 6]]);
+  assert.deepEqual([0, 850, 1234, 42000, 999600, 1.26e6].map(data.dollars), ["$0", "$850", "$1.2K", "$42K", "$1M", "$1.3M"]);
+});
+
+test("volume bars add up and take the color of the team that gained", () => {
+  const min = 6e4;
+  const points = [[0, 0.5], [min, 0.6], [2 * min, 0.4], [3 * min, 0.4]];
+  const trades = [[-5, 999], [10, 100], [20, 50], [min + 1, 70], [2 * min + 1, 30], [40 * min, 999]];
+  const { minutes, list } = bars(trades, points, 0, 40 * min, 320);
+  assert.equal(minutes, 1);
+  assert.deepEqual(list.map((b) => [b.usd, b.up]), [[150, "away"], [70, "home"], [30, "home"]]); // no change keeps the last color
+  assert.equal(bars(trades, points, 0, 200 * min, 320).minutes, 5); // wider steps keep bars readable
+  assert.deepEqual(bars([], points, 0, 40 * min, 320).list, []);
+});
+
+test("the trade feed follows, ignores orders, reconnects and stops", () => {
+  const made = [];
+  class Socket {
+    constructor() { made.push(this); this.sent = []; }
+    send(m) { this.sent.push(m); }
+    close() { this.closed = true; this.onclose(); }
+  }
+  let clock = 0;
+  const got = [];
+  const feed = tradeFeed((id, t) => got.push([id, ...t]), { Socket, now: () => clock });
+  const games = [["7", ["a", "b"]]];
+  feed.watch(games);
+  feed.watch(games);
+  assert.equal(made.length, 1);
+  made[0].onopen();
+  assert.deepEqual(JSON.parse(made[0].sent[0]).assets_ids, ["a", "b"]);
+  const say = (m) => made.at(-1).onmessage({ data: typeof m === "string" ? m : JSON.stringify(m) });
+  say("PONG");
+  say([{ event_type: "book", last_trade_price: "0.5" }]);
+  say({ event_type: "price_change", price: "0.5", size: "9" });
+  say({ event_type: "last_trade_price", price: "0.5", size: "300", timestamp: "123" });
+  assert.deepEqual(got, [["7", 123, 150]]);
+  made[0].onclose();
+  feed.watch(games);
+  assert.equal(made.length, 1); // waits before trying again
+  clock = 5000;
+  feed.watch(games);
+  assert.equal(made.length, 2);
+  feed.watch([]);
+  assert.ok(made[1].closed);
 });

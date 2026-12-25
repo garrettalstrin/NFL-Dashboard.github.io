@@ -1,18 +1,20 @@
 // Loads data on a schedule and keeps the screen up to date.
-import * as data from "./data.js?v=6329663c";
-import * as views from "./views.js?v=6329663c";
-import { teamColors } from "./colors.js?v=6329663c";
-import { drawChart } from "./chart.js?v=6329663c";
-import { canSpoil, delayLine, holdBack } from "./delay.js?v=6329663c";
+import * as data from "./data.js?v=da7c8343";
+import * as views from "./views.js?v=da7c8343";
+import { teamColors } from "./colors.js?v=da7c8343";
+import { drawChart } from "./chart.js?v=da7c8343";
+import { canSpoil, delayLine, holdBack } from "./delay.js?v=da7c8343";
+import { tradeFeed } from "./feed.js?v=da7c8343";
 
 // How often to refresh, in seconds.
 const EVERY = {
   scoresLive: 6, scoresSoon: 30, scoresIdle: 300,
   pricesLive: 2, pricesIdle: 30,
-  playsOpen: 10, playsLive: 60,
+  playsOpen: 7, playsLive: 10,
+  trades: 60, // usually answered from the browser's own copy, which lasts 5 minutes
   markets: 300,
 };
-const SAVER = { scoresLive: 20, pricesLive: 10, pricesIdle: 60, playsOpen: 30, playsLive: 120 };
+const SAVER = { scoresLive: 20, pricesLive: 10, pricesIdle: 60, playsOpen: 30, playsLive: 120, trades: 305 };
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -30,6 +32,8 @@ const state = {
   markets: new Map(),     // game id -> market
   chance: new Map(),      // game id -> away team's chance
   history: new Map(),     // game id -> graph points
+  trades: new Map(),      // game id -> [[time, dollars], ...]
+  tradesAt: new Map(),    // game id -> when trades should next be downloaded
   summary: new Map(),     // game id -> plays
   signature: new Map(),   // game id -> what the plays were last loaded for
   open: new Map(),        // drives the person opened or closed
@@ -138,6 +142,7 @@ async function loadMarkets() {
 }
 
 async function loadPrices() {
+  watchTrades();
   const wanted = allGames().filter((g) => g.state !== "post" && state.markets.get(g.id) && !state.markets.get(g.id).closed);
   const live = wanted.filter((g) => g.state === "in");
   loadPrices.round = (loadPrices.round ?? 0) + 1;
@@ -183,7 +188,7 @@ async function loadPlays() {
     const had = state.signature.get(g.id);
     const what = [g.state, g.away.score, g.home.score, g.ball, g.period].join();
     const wait = 1000 * (g.state !== "in" ? 3600 : seconds(open ? "playsOpen" : "playsLive"));
-    if (!had || had.what !== what || now - had.at > wait) {
+    if (!had || had.what !== what || now - had.at >= wait) {
       state.signature.set(g.id, { what, at: now });
       try {
         const summary = data.parseSummary(await getJson(data.summaryUrl(g.id)), g);
@@ -194,10 +199,15 @@ async function loadPlays() {
         state.signature.set(g.id, { what: "", at: now - wait + 1e4 }); // again in 10 seconds
       }
     }
-    if (g.state !== "pre") await loadHistory(g);
+    if (g.state !== "pre") await Promise.all([loadHistory(g), loadTrades(g)]);
   }));
   if (games.length) drawDetails();
-  return games.some((g) => g.state === "in") ? 5 : 30;
+  const live = games.filter((g) => g.state === "in");
+  if (!live.length) return 30;
+  // Wakes when the next plays are due, and at least every 5 seconds to catch a score or a new drive.
+  const every = seconds(open ? "playsOpen" : "playsLive");
+  const due = live.map((g) => (state.signature.get(g.id)?.at ?? 0) / 1000 + every - Date.now() / 1000);
+  return Math.min(5, Math.max(0.5, Math.min(...due)));
 }
 
 const kickoff = (g) => {
@@ -218,6 +228,47 @@ async function loadHistory(g) {
     reveal(g, () => state.history.set(g.id, points));
   } catch (e) {
     console.warn("Graph:", e);
+  }
+}
+
+/** Is it in view, or within `near` pixels of it? */
+function onScreen(el, near = 0) {
+  const r = el?.getBoundingClientRect();
+  return r?.height > 0 && r.bottom > -near && r.top < innerHeight + near;
+}
+
+const feed = tradeFeed((id, trade) => {
+  const g = find(id) ?? real(id);
+  if (!g || trade[1] < data.SMALL_TRADE) return;
+  reveal(g, () => {
+    if (!state.trades.has(id)) state.trades.set(id, []);
+    state.trades.get(id).push(trade); // drawn with the next price
+  });
+});
+/** Follows new trades only for live graphs that are on screen, because the feed is large. */
+function watchTrades() {
+  const want = document.hidden || state.saver ? [] : shownGames().filter(([g, root]) =>
+    (real(g.id) ?? g).state === "in" && state.markets.get(g.id)?.tokens && onScreen(part(root, "chart")));
+  feed.watch(want.map(([g]) => [g.id, state.markets.get(g.id).tokens]));
+}
+
+/** Everything traded since kickoff, for the bars under the graph. */
+async function loadTrades(g) {
+  const market = state.markets.get(g.id);
+  if (!market?.condition || !g.start || Date.now() < (state.tradesAt.get(g.id) ?? 0)) return;
+  state.tradesAt.set(g.id, g.state === "in" ? Date.now() + seconds("trades") * 1000 : Infinity);
+  try {
+    const found = [];
+    for (let page = 0, next = null; page < 6 && (next || !page); page++) {
+      const reply = data.parseTrades(await getJson(data.tradesUrl(market, next)));
+      found.push(...reply.trades);
+      next = found.at(-1)?.[0] > kickoff(g) ? reply.next : null;
+    }
+    found.reverse();
+    reveal(g, () => state.trades.set(g.id, data.mergeTrades(found, state.trades.get(g.id))));
+  } catch (e) {
+    console.warn("Trades:", e);
+    state.tradesAt.set(g.id, Date.now() + 3e4);
   }
 }
 
@@ -337,11 +388,11 @@ function drawGraph(g, root) {
   const el = part(root, "chart");
   if (!el) return;
   el.hidden = g.state === "pre" || g.held || state.markets.get(g.id) === null;
-  if (el.hidden) return;
+  if (el.hidden || !onScreen(el, 300)) return; // drawn when scrolled to
   const summary = state.summary.get(g.id);
   const points = state.history.get(g.id) ?? [];
   drawChart(el, {
-    id: g.id, away: g.away, home: g.home, colors: teamColors(g), points,
+    id: g.id, away: g.away, home: g.home, colors: teamColors(g), points, trades: state.trades.get(g.id) ?? [],
     events: summary?.events ?? [], periods: summary?.periods ?? [], clock: summary?.clock ?? [],
     start: points[0]?.[0] ?? kickoff(g), end: summary?.end, live: g.state === "in",
   });
@@ -355,7 +406,7 @@ function drawDetails() {
     const summary = state.summary.get(g.id);
     const graph = !part(root, "chart").hidden;
     put(part(root, "chart-title"), graph ? "Chance to win since kickoff" : "");
-    put(part(root, "chart-help"), graph ? `Above the middle, the ${data.esc(g.away.name)} are favored. Below it, the ${data.esc(g.home.name)} are. Touch the graph to look back.` : "");
+    put(part(root, "chart-help"), graph ? `Above the middle, the ${data.esc(g.away.name)} are favored. Below it, the ${data.esc(g.home.name)} are. Touch the graph to look back. Faint bars show money traded, in the color of the team that gained.` : "");
     put(part(root, "meta"), views.meta(g, summary));
     put(part(root, "line"), views.lineScore(g));
     put(part(root, "moments"), views.moments(g, summary, state.history.get(g.id) ?? []));
@@ -469,12 +520,18 @@ $("page").addEventListener("toggle", (e) => {
 }, true);
 document.addEventListener("visibilitychange", () => {
   keepAwake();
+  watchTrades();
   if (document.hidden) { state.leftAt = Date.now(); return; }
   // After a long break, load the part of each live graph that was missed.
-  if (Date.now() - (state.leftAt ?? 0) > 6e4) state.asked.clear();
+  if (Date.now() - (state.leftAt ?? 0) > 6e4) { state.asked.clear(); state.tradesAt.clear(); }
   [scores, markets, prices, plays].forEach(kick);
 });
-new ResizeObserver(() => requestAnimationFrame(() => shownGames().forEach(([g, el]) => drawGraph(g, el)))).observe($("page"));
+const drawGraphs = () => shownGames().forEach(([g, el]) => drawGraph(g, el));
+new ResizeObserver(() => requestAnimationFrame(drawGraphs)).observe($("page"));
+let scrolling = 0;
+addEventListener("scroll", () => {
+  scrolling ||= requestAnimationFrame(() => { scrolling = 0; drawGraphs(); });
+}, { passive: true });
 
 homeScreenTip();
 route();

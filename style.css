@@ -129,9 +129,9 @@ input[role=switch]:checked::before { transform: translateX(18px); }
 .spot.left { margin-left: -2px; border-right: 11px solid #fff; border-left: 0; }
 
 /* Graph */
-.chart { position: relative; height: 240px; margin-top: 14px; touch-action: pan-y; border-radius: 8px; user-select: none; -webkit-user-select: none; }
-.tiles[data-count="1"] .chart { height: clamp(230px, 38vh, 420px); }
-.chart.tall { height: clamp(250px, 40vh, 400px); }
+.chart { position: relative; height: 276px; margin-top: 14px; touch-action: pan-y; border-radius: 8px; user-select: none; -webkit-user-select: none; }
+.tiles[data-count="1"] .chart { height: clamp(266px, 42vh, 456px); }
+.chart.tall { height: clamp(286px, 44vh, 436px); }
 .chart svg { overflow: visible; }
 .grid { stroke: #ffffff1c; }
 .mid { stroke: #ffffff52; }
@@ -142,9 +142,12 @@ input[role=switch]:checked::before { transform: translateX(18px); }
 .team { fill: var(--text); font: 700 15px var(--big); }
 .dot { stroke: var(--card); stroke-width: 2; }
 .badge text { font: 700 11.5px var(--big); }
-.cross { position: absolute; top: 24px; bottom: 44px; left: 0; width: 1px; background: #fff; pointer-events: none; }
+.vol { opacity: .3; }
+.vol.on { opacity: .85; }
+.vol-tick { font-size: 11px; opacity: .75; }
+.cross { position: absolute; top: 24px; bottom: 20px; left: 0; width: 1px; background: #fff; pointer-events: none; }
 .tip { position: absolute; top: 8px; left: 0; z-index: 1; width: max-content; padding: 8px 12px; border-radius: 10px; background: #263349; box-shadow: 0 6px 20px #0008; font-size: 13px; pointer-events: none; }
-.tip-time, .tip-name { color: var(--soft); }
+.tip-time, .tip-name, .tip-traded { color: var(--soft); }
 .tip-row { display: flex; align-items: center; gap: 7px; }
 .tip-key { width: 12px; height: 3px; border-radius: 2px; }
 .tip-value { font-size: 15px; font-weight: 700; }
@@ -218,10 +221,10 @@ details .tag { display: inline-block; margin-right: 8px; }
 
 @media (max-width: 699px) {
   .board section { max-width: none; flex-basis: 100%; }
-  .tile .chart { height: 220px; }
+  .tile .chart { height: 256px; }
   dialog { margin: auto 0 0; max-width: none; width: 100%; border-radius: 20px 20px 0 0; }
   .top { gap: 8px; }
-  .tiles[data-count="1"] .chart { height: clamp(220px, 34vh, 320px); }
+  .tiles[data-count="1"] .chart { height: clamp(256px, 38vh, 356px); }
   main { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .tabs {
     position: fixed; inset: auto 0 0; z-index: 5; gap: 0; background: #111927; border-top: 1px solid var(--edge);

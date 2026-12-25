@@ -1,7 +1,8 @@
 // The win-chance graph, drawn as SVG. One line starts at kickoff. Above the middle
 // the away team is ahead, below it the home team, and the leader's color fills the
 // space. Big plays sit in a lane at each team's own edge, clear of the line.
-import { chanceAt, esc, percents, periodName } from "./data.js?v=6329663c";
+// Quiet bars along the bottom show how many dollars were traded.
+import { chanceAt, dollars, esc, percents, periodName } from "./data.js?v=da7c8343";
 
 const MIN = 6e4;
 const drawn = new WeakMap();
@@ -25,7 +26,7 @@ export function drawChart(el, model) {
   const height = el.clientHeight;
   if (!width || !height) return;
   const last = model.points.at(-1);
-  const key = [width, height, model.points.length, last, model.events.length, model.periods.length, model.live].join();
+  const key = [width, height, model.points.length, last, model.events.length, model.periods.length, model.live, model.trades.length, model.trades.at(-1)?.[0]].join();
   if (drawn.get(el)?.key === key) return;
   const plot = build(model, width, height);
   let state = drawn.get(el);
@@ -48,6 +49,28 @@ function describe({ away, home, points }) {
 
 const LANE = 24; // room for one row of badges
 const AXIS = 20;
+const VOLUME = 36; // room for the trading bars
+
+/** Dollars traded in equal steps from kickoff. Steps get longer so bars never get too thin to see. */
+export function bars(trades, points, t0, t1, width) {
+  const minutes = [1, 2, 3, 5, 10, 15, 20].find((n) => (width * n * MIN) / (t1 - t0) >= 6) ?? 30;
+  const step = minutes * MIN;
+  const found = [];
+  for (const [t, usd] of trades) {
+    if (t < t0 || t >= t1) continue;
+    const i = Math.floor((t - t0) / step);
+    (found[i] ??= { i, from: t0 + i * step, usd: 0 }).usd += usd;
+  }
+  // Each bar takes the color of the team whose chance went up during it.
+  let up = "away";
+  const list = found.filter(Boolean);
+  for (const b of list) {
+    const change = chanceAt(points, b.from + step) - (chanceAt(points, b.from) ?? 0.5);
+    if (change) up = change > 0 ? "away" : "home";
+    b.up = up;
+  }
+  return { minutes, step, list };
+}
 
 /** Spreads badges out sideways so none overlap, keeping each group centered on its real times. */
 export function spread(items, left, right) {
@@ -73,7 +96,7 @@ export function spread(items, left, right) {
 
 function build(model, W, H) {
   const { away, home, colors, events, periods } = model;
-  const m = { top: LANE, right: 12, bottom: LANE + AXIS, left: 44 };
+  const m = { top: LANE, right: 12, bottom: LANE + VOLUME + AXIS, left: 44 };
   const [t0, t1] = range(model);
   const w = W - m.left - m.right;
   const h = H - m.top - m.bottom;
@@ -97,6 +120,20 @@ function build(model, W, H) {
     if (at - labelled > 34 && at < W - m.right - 20) {
       out += `<text class="tick" x="${f(at)}" y="${H - 4}">${periodName(n)}</text>`;
       labelled = at;
+    }
+  }
+
+  const traded = bars(model.trades, points, t0, t1, w);
+  const most = Math.max(...traded.list.map((b) => b.usd), 0);
+  if (points.length && most) {
+    const base = H - AXIS + 1;
+    const wide = Math.max((w * traded.step) / (t1 - t0) - 1.5, 1);
+    out += `<text class="tick vol-tick" x="0" y="${base - 2}">Volume</text>`;
+    for (const b of traded.list) {
+      // Square root, so one huge trade does not flatten every other bar. Touching shows the real amount.
+      const tall = Math.max(Math.sqrt(b.usd / most) * (VOLUME - 4), 1);
+      const left = x(b.from);
+      out += `<rect class="vol" data-i="${b.i}" x="${f(left)}" y="${f(base - tall)}" width="${f(Math.min(wide, W - m.right - left))}" height="${f(tall)}" fill="${colors[b.up]}"/>`;
     }
   }
 
@@ -128,7 +165,7 @@ function build(model, W, H) {
   } else {
     out += `<text class="none" x="${m.left + w / 2}" y="${m.top + h / 2 - 8}" text-anchor="middle">Loading the graph…</text>`;
   }
-  return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`, t0, t1, m, w, h, W };
+  return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`, t0, t1, m, w, h, W, traded };
 }
 
 function badge(e, cx, cy, fill, ink) {
@@ -152,6 +189,7 @@ function listen(el, state) {
   const leave = () => {
     state.at = undefined;
     for (const c of [".cross", ".tip"]) el.querySelector(c).hidden = true;
+    el.querySelector(".vol.on")?.classList.remove("on");
   };
   el.addEventListener("pointermove", (ev) => hover(el, state, at(ev)));
   el.addEventListener("pointerdown", (ev) => hover(el, state, at(ev)));
@@ -198,6 +236,11 @@ function hover(el, state, t) {
   const reach = ((plot.t1 - plot.t0) / plot.w) * 14;
   const e = model.events.filter((v) => v.t && Math.abs(v.t - t) < reach).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
   if (e) add("tip-event", `${e.team === model.away.id ? model.away.abbr : model.home.abbr} · ${e.label}`);
+  const { traded } = plot;
+  const bar = traded.list.find((b) => t >= b.from && t < b.from + traded.step);
+  el.querySelector(".vol.on")?.classList.remove("on");
+  if (bar) el.querySelector(`.vol[data-i="${bar.i}"]`)?.classList.add("on");
+  if (traded.list.length) add("tip-traded", `${dollars(bar?.usd ?? 0)} traded in ${traded.minutes} min`);
   const wide = tip.offsetWidth;
   tip.style.transform = `translateX(${Math.min(Math.max(px + (px > plot.W / 2 ? -wide - 12 : 12), 0), plot.W - wide)}px)`;
 }

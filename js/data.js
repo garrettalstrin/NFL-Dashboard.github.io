@@ -5,6 +5,7 @@ const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const GAMMA = "https://gamma-api.polymarket.com";
 export const PRICES_URL = "https://clob.polymarket.com/prices";
 const HISTORY = "https://data-api.polymarket.com/v2/prices-history";
+const TRADES = "https://data-api.polymarket.com/v2/trades";
 const DAY = 864e5;
 
 export const num = (v) => (v === null || v === undefined || v === "" || isNaN(v) ? null : Number(v));
@@ -216,7 +217,7 @@ const list = (v) => {
   }
 };
 
-/** game id -> { token, flip, chance, closed }. `chance` is the AWAY team's, from 0 to 1. */
+/** game id -> { token, tokens, condition, flip, chance, closed }. `chance` is the AWAY team's, from 0 to 1. */
 export function parseMarkets(data, games) {
   const found = new Map();
   for (const m of data.markets ?? []) {
@@ -229,7 +230,7 @@ export function parseMarkets(data, games) {
     const flip = names[0] === game.home.name && names[0] !== game.away.name;
     const first = m.closed ? num(list(m.outcomePrices)[0])
       : chance(num(m.bestBid), num(m.bestAsk), num(m.lastTradePrice)) ?? num(list(m.outcomePrices)[0]);
-    found.set(game.id, { token: tokens[0], flip, closed: !!m.closed, chance: turn(first, flip) });
+    found.set(game.id, { token: tokens[0], tokens, condition: m.conditionId, flip, closed: !!m.closed, chance: turn(first, flip) });
   }
   return found;
 }
@@ -278,6 +279,30 @@ export function parseHistory(data, market, start, scheduled = start) {
   const before = points.filter((p) => p[0] < start - 5e3).at(-1);
   const after = points.filter((p) => p[0] > start);
   return before ? [[start, before[1]], ...after] : after;
+}
+
+/** Trades under $100 are skipped: they are most of the download but only about 2% of the money. */
+export const SMALL_TRADE = 100;
+export const tradesUrl = (market, cursor) =>
+  `${TRADES}?condition=${market.condition}&limit=1000&filter_type=CASH&filter_amount=${SMALL_TRADE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+
+/** One page of trades, newest first, as [[time, dollars], ...] and where the next page starts. */
+export const parseTrades = (reply) => ({
+  trades: (reply.data ?? []).map((t) => [t.timestamp * 1000, t.size * t.price]).filter(([t, usd]) => t > 0 && usd > 0),
+  next: reply.pagination?.next_cursor ?? null,
+});
+
+/** A fresh download, plus anything newer that is already on screen from the live feed. */
+export function mergeTrades(fresh, shown = []) {
+  const known = fresh.at(-1)?.[0] ?? 0;
+  return [...fresh, ...shown.filter(([t]) => t > known)];
+}
+
+/** Short dollars, e.g. "$850", "$42K", "$1.3M". */
+export function dollars(n) {
+  if (n < 1000) return `$${Math.round(n)}`;
+  const [v, unit] = n < 999500 ? [n / 1e3, "K"] : [n / 1e6, "M"];
+  return `$${v < 9.95 ? +v.toFixed(1) : Math.round(v)}${unit}`;
 }
 
 /** The chance at a moment: the last known point at or before it. */
