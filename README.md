@@ -1,7 +1,11 @@
-# NFL Dashboard
+# NFL Odds
 
-Every NFL game of the week with live scores, plays and Polymarket prices.
+Every NFL game of the week with live scores and each team's chance to win.
 It works on phones, iPads and laptops, and needs no server or API keys.
+
+- **Games:** the whole week, with win odds for every game. Upcoming games also show the spread.
+- **Live games:** a page to leave open. Score, time left, win odds, last play and a graph for every live game.
+- **One game:** tap any game for a bigger graph, the big moments and every play.
 
 ## Run it on your computer
 
@@ -11,34 +15,24 @@ python serve.py
 
 Open the address it prints. A phone or iPad on the same Wi-Fi can use the second address.
 
-Turn on **Data saver** at the top when you are on cellular. Prices then refresh every
-15 seconds instead of streaming. Each device remembers its own choice.
-
 ## Change it
 
-The app is Python. [MicroPython](https://micropython.org) runs it inside the web browser.
+Plain JavaScript, HTML and CSS. There is nothing to build or install.
 
 | File | What it does |
 |---|---|
-| `app/config.py` | Settings: refresh speeds and market groups |
-| `app/espn.py` | Reads scores and plays |
-| `app/polymarket.py` | Finds markets, tracks prices, picks the main lines |
-| `app/views.py` | Builds what you see |
-| `app/main.py` | Loads data on a schedule and handles taps |
-| `app/browser.py` | Talks to the web browser |
+| `js/data.js` | Reads scores, plays and odds |
+| `js/app.js` | Loads data on a schedule. Refresh speeds are at the top |
+| `js/views.js` | Builds what you see |
+| `js/chart.js` | Draws the graphs |
+| `js/colors.js` | Picks team colors that are easy to see and tell apart |
 | `style.css` | Colors and layout |
-| `boot.js` | Starts Python (the only JavaScript written for this project) |
-
-MicroPython is a smaller Python, so packages such as `pandas` or `requests` are not available in `app/`.
+| `sw.js` | Lets the app open quickly from the Home Screen |
 
 ## Test it
 
 ```bash
-python -m pip install pytest
-```
-
-```bash
-python -m pytest
+node --test
 ```
 
 ## Publish it
@@ -49,5 +43,6 @@ python -m pytest
 
 ## Data
 
-Scores come from ESPN's public but undocumented feed, which could change without notice.
-Prices come from Polymarket's public API. MicroPython (`vendor/micropython`) is MIT licensed.
+Scores, plays and spreads come from ESPN's public but undocumented feed, which could change without notice.
+Win odds come from Polymarket. A 62% chance means a share that pays $1 costs about 62 cents.
+The Barlow Condensed font (`fonts/`) is under the SIL Open Font License.

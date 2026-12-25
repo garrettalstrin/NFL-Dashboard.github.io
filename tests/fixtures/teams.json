@@ -1,0 +1,226 @@
+[
+  {
+    "abbr": "CHI",
+    "colors": [
+      "0b1c3a",
+      "e64100"
+    ]
+  },
+  {
+    "abbr": "GB",
+    "colors": [
+      "204e32",
+      "ffb612"
+    ]
+  },
+  {
+    "abbr": "DEN",
+    "colors": [
+      "0a2343",
+      "fc4c02"
+    ]
+  },
+  {
+    "abbr": "BUF",
+    "colors": [
+      "00338d",
+      "d50a0a"
+    ]
+  },
+  {
+    "abbr": "SEA",
+    "colors": [
+      "002a5c",
+      "69be28"
+    ]
+  },
+  {
+    "abbr": "LAR",
+    "colors": [
+      "003594",
+      "ffd100"
+    ]
+  },
+  {
+    "abbr": "PHI",
+    "colors": [
+      "06424d",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "HOU",
+    "colors": [
+      "021018",
+      "eb0028"
+    ]
+  },
+  {
+    "abbr": "IND",
+    "colors": [
+      "003b75",
+      "ffffff"
+    ]
+  },
+  {
+    "abbr": "CIN",
+    "colors": [
+      "fb4f14",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "MIN",
+    "colors": [
+      "4f2683",
+      "ffc62f"
+    ]
+  },
+  {
+    "abbr": "WSH",
+    "colors": [
+      "5a1414",
+      "ffb612"
+    ]
+  },
+  {
+    "abbr": "ATL",
+    "colors": [
+      "a71930",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "TB",
+    "colors": [
+      "bd1c36",
+      "3e3a35"
+    ]
+  },
+  {
+    "abbr": "MIA",
+    "colors": [
+      "008e97",
+      "fc4c02"
+    ]
+  },
+  {
+    "abbr": "LAC",
+    "colors": [
+      "0080c6",
+      "ffc20e"
+    ]
+  },
+  {
+    "abbr": "NO",
+    "colors": [
+      "d3bc8d",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "ARI",
+    "colors": [
+      "a40227",
+      "ffffff"
+    ]
+  },
+  {
+    "abbr": "NYJ",
+    "colors": [
+      "115740",
+      "ffffff"
+    ]
+  },
+  {
+    "abbr": "NE",
+    "colors": [
+      "002a5c",
+      "c60c30"
+    ]
+  },
+  {
+    "abbr": "PIT",
+    "colors": [
+      "000000",
+      "ffb612"
+    ]
+  },
+  {
+    "abbr": "CAR",
+    "colors": [
+      "0085ca",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "BAL",
+    "colors": [
+      "29126f",
+      "000000"
+    ]
+  },
+  {
+    "abbr": "CLE",
+    "colors": [
+      "472a08",
+      "ff3c00"
+    ]
+  },
+  {
+    "abbr": "LV",
+    "colors": [
+      "000000",
+      "a5acaf"
+    ]
+  },
+  {
+    "abbr": "TEN",
+    "colors": [
+      "4495d2",
+      "001532"
+    ]
+  },
+  {
+    "abbr": "KC",
+    "colors": [
+      "e31837",
+      "ffb612"
+    ]
+  },
+  {
+    "abbr": "SF",
+    "colors": [
+      "aa0000",
+      "b3995d"
+    ]
+  },
+  {
+    "abbr": "DAL",
+    "colors": [
+      "002a5c",
+      "b0b7bc"
+    ]
+  },
+  {
+    "abbr": "JAX",
+    "colors": [
+      "007487",
+      "d7a22a"
+    ]
+  },
+  {
+    "abbr": "DET",
+    "colors": [
+      "0076b6",
+      "bbbbbb"
+    ]
+  },
+  {
+    "abbr": "NYG",
+    "colors": [
+      "003c7f",
+      "c9243f"
+    ]
+  }
+]

@@ -16,7 +16,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     # Some Windows setups get these wrong, which stops the app from loading.
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
                       ".js": "text/javascript", ".mjs": "text/javascript",
-                      ".wasm": "application/wasm", ".py": "text/plain"}
+                      ".webmanifest": "application/manifest+json"}
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")   # always show your latest edit

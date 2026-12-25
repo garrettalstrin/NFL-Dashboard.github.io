@@ -1,13 +1,16 @@
 {
-  "name": "NFL Dashboard",
-  "short_name": "NFL",
+  "id": "./",
+  "name": "NFL Odds",
+  "short_name": "NFL Odds",
+  "description": "Live NFL scores and each team's chance to win.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#14171c",
-  "theme_color": "#14171c",
+  "background_color": "#0b1019",
+  "theme_color": "#0b1019",
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
