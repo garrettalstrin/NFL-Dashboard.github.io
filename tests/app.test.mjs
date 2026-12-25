@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import * as data from "../js/data.js";
 import * as views from "../js/views.js";
 import { contrast, separation, teamColors } from "../js/colors.js";
-import { range, thin } from "../js/chart.js";
+import { range, spread, thin } from "../js/chart.js";
+import { canSpoil, delayLine, held, holdBack } from "../js/delay.js";
 
 const load = (n) => JSON.parse(readFileSync(new URL(`fixtures/${n}.json`, import.meta.url)));
 const board = () => data.parseScoreboard(load("scoreboard"));
@@ -121,4 +122,56 @@ test("text from the feeds is made safe", () => {
   const g = pick("CHI");
   g.lastPlay = "<script>x</script>";
   assert.ok(!views.situation(g).includes("<script>"));
+});
+
+test("weather, even when ESPN swaps the words and the code", () => {
+  assert.deepEqual(data.parseWeather({ displayValue: "1", conditionId: "Sunny", temperature: 34 }), { icon: "sun", sky: "Sunny", temp: 34 });
+  const icon = (v) => data.parseWeather({ displayValue: v, conditionId: "4", temperature: 50 }).icon;
+  assert.deepEqual(["Intermittent clouds", "Mostly clear", "Clear", "Showers", "Snow", "Thunderstorms", "Cloudy", "Partly sunny"].map(icon),
+    ["partly", "partly", "night", "rain", "snow", "storm", "cloud", "partly"]);
+  assert.deepEqual(data.parseWeather({ displayValue: "Rain", temperature: 44 }, true), { icon: "indoor", sky: "Indoors", temp: null });
+  assert.equal(data.parseWeather(undefined, false), null);
+});
+
+test("play text is cut down to what matters", () => {
+  assert.equal(data.shortPlay("(4:14) (Shotgun) C.Stroud pass deep middle to F.Moreau for 16 yards, TOUCHDOWN. K.Fairbairn extra point is GOOD, Center-A.B, Holder-K.K."), "C.Stroud pass deep middle to F.Moreau for 16 yards, TOUCHDOWN");
+  assert.equal(data.shortPlay("J.Elliott 45 yard field goal is GOOD, Center-R.Underwood, Holder-B.Mann."), "J.Elliott 45 yard field goal is GOOD");
+});
+
+test("the TV delay releases news in order, and only when it is old enough", () => {
+  let now = 0;
+  const seen = [];
+  const line = delayLine(() => now);
+  line.add(() => seen.push("a")); // no delay: straight away
+  line.seconds = 30;
+  line.add(() => seen.push("b"));
+  now = 10e3; line.add(() => seen.push("c"));
+  now = 29e3; line.flush();
+  assert.deepEqual(seen, ["a"]);
+  now = 30e3; line.flush();
+  assert.deepEqual(seen, ["a", "b"]);
+  line.seconds = 60; now = 60e3; line.flush(); // more delay: c keeps waiting
+  assert.deepEqual([seen.length, line.waiting], [2, 1]);
+  line.seconds = 0; line.flush();
+  assert.deepEqual(seen, ["a", "b", "c"]);
+});
+
+test("held-back games give nothing away", () => {
+  const { games } = board();
+  const live = pick("CHI");
+  const now = live.start + 3 * 36e5;
+  const first = holdBack(games, () => undefined, now).find((g) => g.id === live.id);
+  assert.ok(first.held);
+  const text = [views.card(first, 0.09), views.scoreline(first), views.oddsBar(first, 0.09), views.situation(first), views.moments(first, null, [])].join("");
+  assert.ok(!/4th|\d%|>21<|>14<|>10</.test(text), text);
+  const old = { ...live, home: { ...live.home, score: 7 } };
+  assert.equal(holdBack([live], () => old, now)[0], old); // stays as it was on screen
+  const justOver = { ...live, state: "post" };
+  assert.ok(canSpoil(justOver, now) && !canSpoil(justOver, now + 864e5) && !canSpoil(pick("DEN"), now));
+  assert.equal(held(justOver).state, "in");
+});
+
+test("graph badges never overlap or leave the graph", () => {
+  const got = spread([100, 102, 104, 298, 299].map((at) => ({ at, wide: 24 })), 40, 300);
+  got.forEach((b, i) => assert.ok(b.cx - 12 >= 40 && b.cx + 12 <= 300 && (!i || b.cx - got[i - 1].cx >= 24)));
 });

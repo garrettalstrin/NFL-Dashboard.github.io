@@ -3,9 +3,10 @@
 Every NFL game of the week with live scores and each team's chance to win.
 It works on phones, iPads and laptops, and needs no server or API keys.
 
-- **Games:** the whole week, with win odds for every game. Upcoming games also show the spread.
+- **Games:** the whole week, with win odds for every game. Upcoming games also show the weather and the spread.
 - **Live games:** a page to leave open. Score, time left, win odds, last play and a graph for every live game.
 - **One game:** tap any game for a bigger graph, the big moments and every play.
+- **Settings:** a TV delay so nothing is spoiled, keep the screen on, and data saver.
 
 ## Run it on your computer
 
@@ -23,6 +24,7 @@ Plain JavaScript, HTML and CSS. There is nothing to build or install.
 |---|---|
 | `js/data.js` | Reads scores, plays and odds |
 | `js/app.js` | Loads data on a schedule. Refresh speeds are at the top |
+| `js/delay.js` | Holds back live news to match your TV |
 | `js/views.js` | Builds what you see |
 | `js/chart.js` | Draws the graphs |
 | `js/colors.js` | Picks team colors that are easy to see and tell apart |
@@ -43,6 +45,6 @@ node --test
 
 ## Data
 
-Scores, plays and spreads come from ESPN's public but undocumented feed, which could change without notice.
+Scores, plays, weather and spreads come from ESPN's public but undocumented feed, which could change without notice.
 Win odds come from Polymarket. A 62% chance means a share that pays $1 costs about 62 cents.
 The Barlow Condensed font (`fonts/`) is under the SIL Open Font License.

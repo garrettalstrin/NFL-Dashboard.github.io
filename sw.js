@@ -1,7 +1,7 @@
 // Keeps a copy of the app's own files, so it opens fast from the Home Screen
 // and still opens with no signal. Scores and odds are never stored.
 const CACHE = "nfl-odds";
-const FILES = ["./", "style.css", "js/app.js", "js/data.js", "js/views.js", "js/chart.js", "js/colors.js",
+const FILES = ["./", "style.css", "js/app.js", "js/data.js", "js/delay.js", "js/views.js", "js/chart.js", "js/colors.js",
   "fonts/barlow-600.woff2", "fonts/barlow-700.woff2", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

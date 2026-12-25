@@ -3,6 +3,7 @@ import * as data from "./data.js";
 import * as views from "./views.js";
 import { teamColors } from "./colors.js";
 import { drawChart } from "./chart.js";
+import { canSpoil, delayLine, holdBack } from "./delay.js";
 
 // How often to refresh, in seconds.
 const EVERY = {
@@ -21,7 +22,11 @@ const store = {
 
 const state = {
   games: [], weeks: [], week: null, thisWeek: null, loaded: false,
-  current: [],            // this week's games, which the Live page always uses
+  current: [],            // this week's games as shown, which the Live page always uses
+  raw: [],                // this week's games as they really are right now, never shown
+  started: new Map(),     // game id -> first and last play times, for loading graphs
+  asked: new Set(),       // graphs that are loaded or waiting out the TV delay
+  scored: new Map(),      // game id -> which team just scored, and until when
   markets: new Map(),     // game id -> market
   chance: new Map(),      // game id -> away team's chance
   history: new Map(),     // game id -> graph points
@@ -33,10 +38,18 @@ const state = {
   saver: store.get("data-saver") === "on",
   awake: store.get("keep-awake") !== "off",
 };
+const MOST_DELAY = 180;
+const tv = delayLine();
+tv.seconds = Math.min(MOST_DELAY, Math.max(0, Number(store.get("tv-delay")) || 0));
+/** Shows news about a game now, or after the TV delay if it could spoil something. */
+const reveal = (g, run) => (canSpoil(real(g.id) ?? g) ? tv.add(run) : run());
+
 const seconds = (k) => (state.saver && SAVER[k]) || EVERY[k];
 const find = (id) => state.games.find((g) => g.id === id) ?? state.current.find((g) => g.id === id);
-const liveGames = () => state.current.filter((g) => g.state === "in");
-const allGames = () => [...new Map([...state.current, ...state.games].map((g) => [g.id, g])).values()];
+const liveGames = () => state.current.filter((g) => g.state === "in"); // on screen
+const real = (id) => state.raw.find((g) => g.id === id);
+const reallyLive = () => state.raw.filter((g) => g.state === "in"); // decides what to load
+const allGames = () => [...new Map([...state.games, ...state.raw].map((g) => [g.id, g])).values()];
 
 async function getJson(url, body) {
   const options = body ? { method: "POST", body, headers: { "Content-Type": "application/json" } } : {};
@@ -61,11 +74,13 @@ async function loadScores() {
   try {
     const [now, other] = (await Promise.all(jobs)).map(data.parseScoreboard);
     state.thisWeek = now.week;
-    state.current = now.games;
+    state.raw = now.games;
     if (now.weeks.length) state.weeks = now.weeks;
     if (asked !== state.week) return 0; // the week changed while this was loading
     state.week ??= now.week;
-    state.games = other ? other.games : now.games;
+    if (other) state.games = holdBack(other.games, find);
+    showCurrent(tv.seconds ? holdBack(now.games, find) : now.games);
+    if (tv.seconds) tv.add(() => { showCurrent(now.games); draw(); });
     state.loaded = true;
     state.problem = "";
     state.updated = Date.now();
@@ -76,11 +91,23 @@ async function loadScores() {
     return 10;
   }
   if (allGames().some((g) => g.start && !state.markets.has(g.id))) kick(markets);
-  if (liveGames().length) kick(plays);
+  if (reallyLive().length) kick(plays);
   draw();
-  if (liveGames().length) return seconds("scoresLive");
-  const soon = state.current.some((g) => g.state === "pre" && g.start && g.start - Date.now() < 12e5);
+  if (reallyLive().length) return seconds("scoresLive");
+  const soon = state.raw.some((g) => g.state === "pre" && g.start && g.start - Date.now() < 12e5);
   return soon ? EVERY.scoresSoon : EVERY.scoresIdle;
+}
+
+/** Puts this week's games on screen, noting any score that changed. */
+function showCurrent(games) {
+  for (const g of games) {
+    const was = state.current.find((v) => v.id === g.id);
+    if (g.state !== "in" || was?.state !== "in" || was.held || g.held) continue;
+    const side = ["away", "home"].find((s) => g[s].score > was[s].score);
+    if (side) state.scored.set(g.id, { side, until: Date.now() + 15e3 });
+  }
+  state.current = games;
+  if (data.sameWeek(state.week, state.thisWeek)) state.games = games;
 }
 
 async function loadMarkets() {
@@ -94,9 +121,11 @@ async function loadMarkets() {
     for (const g of games) if (!state.markets.has(g.id)) state.markets.set(g.id, null); // asked, none found
     for (const reply of replies)
       for (const [id, m] of data.parseMarkets(reply, games)) {
-        const known = state.chance.has(id) && !m.closed;
         state.markets.set(id, m);
-        if (!known) state.chance.set(id, m.chance); // live prices are newer than this list
+        reveal(games.find((g) => g.id === id), () => {
+          // Live prices are newer than this list, so only fill gaps.
+          if (!state.chance.has(id) || m.closed) state.chance.set(id, m.chance);
+        });
       }
   } catch (e) {
     console.warn("Markets:", e);
@@ -122,8 +151,10 @@ async function loadPrices() {
     for (const g of ask) {
       const p = data.priceOf(reply, state.markets.get(g.id));
       if (p === null) continue;
-      state.chance.set(g.id, p);
-      if (g.state === "in") addPoint(g, now, p);
+      reveal(g, () => {
+        state.chance.set(g.id, p);
+        if (g.state === "in") addPoint(g, now, p);
+      });
     }
   } catch (e) {
     console.warn("Prices:", e);
@@ -144,42 +175,47 @@ function addPoint(game, now, p) {
 
 /** Plays and graph history for games on the Live page or the open game. */
 async function loadPlays() {
+  const latest = (g) => real(g.id) ?? g;
   const open = state.view === "game" ? find(state.id) : null;
-  const games = open ? [open] : state.view === "live" ? liveGames() : [];
+  const games = open ? [latest(open)] : state.view === "live" ? [...new Set([...liveGames().map(latest), ...reallyLive()])] : [];
   const now = Date.now();
-  await Promise.all(games.filter((g) => g.state !== "pre").map(async (g) => {
+  await Promise.all(games.map(async (g) => {
     const had = state.signature.get(g.id);
     const what = [g.state, g.away.score, g.home.score, g.ball, g.period].join();
-    const wait = 1000 * (g.state === "post" ? 3600 : seconds(open ? "playsOpen" : "playsLive"));
+    const wait = 1000 * (g.state !== "in" ? 3600 : seconds(open ? "playsOpen" : "playsLive"));
     if (!had || had.what !== what || now - had.at > wait) {
       state.signature.set(g.id, { what, at: now });
       try {
-        state.summary.set(g.id, data.parseSummary(await getJson(data.summaryUrl(g.id)), g));
+        const summary = data.parseSummary(await getJson(data.summaryUrl(g.id)), g);
+        state.started.set(g.id, { start: summary.start, end: summary.end });
+        reveal(g, () => state.summary.set(g.id, summary));
       } catch (e) {
         console.warn("Plays:", e);
         state.signature.set(g.id, { what: "", at: now - wait + 1e4 }); // again in 10 seconds
       }
     }
-    await loadHistory(g);
+    if (g.state !== "pre") await loadHistory(g);
   }));
   if (games.length) drawDetails();
   return games.some((g) => g.state === "in") ? 5 : 30;
 }
 
 const kickoff = (g) => {
-  const first = state.summary.get(g.id)?.start;
+  const first = state.started.get(g.id)?.start;
   // The first play tells the real kickoff time, unless it looks wrong.
   return first && Math.abs(first - g.start) < 3 * 36e5 ? first : g.start;
 };
 
 async function loadHistory(g) {
   const market = state.markets.get(g.id);
-  if (!market || !g.start || state.history.get(g.id)?.length) return;
-  const summary = state.summary.get(g.id);
+  if (!market || !g.start || state.asked.has(g.id)) return;
+  const summary = state.started.get(g.id);
   const end = g.state === "post" && summary?.end ? summary.end + 3e5 : null;
   try {
     const points = data.parseHistory(await getJson(data.historyUrl(market, kickoff(g), end)), market, kickoff(g), g.start);
-    if (points.length) state.history.set(g.id, points);
+    if (!points.length) return;
+    state.asked.add(g.id);
+    reveal(g, () => state.history.set(g.id, points));
   } catch (e) {
     console.warn("Graph:", e);
   }
@@ -230,15 +266,15 @@ function draw() {
     a.ariaCurrent = a.dataset.tab === (state.view === "live" ? "live" : "games") ? "page" : "false";
   const count = liveGames().length;
   put($("live-count"), count ? String(count) : "");
+  $("live-count").parentElement.ariaLabel = count ? `Live games, ${count} on now` : "Live games";
   $("week-bar").hidden = state.view !== "games";
-  $("live-bar").hidden = state.view !== "live";
   put($("week"), state.weeks.map((w, i) =>
     `<option value="${i}"${data.sameWeek(w, state.week) ? " selected" : ""}>${data.esc(w.label)}${w.dates ? ` · ${data.esc(w.dates)}` : ""}</option>`).join(""));
   if (state.loaded) {
     if (state.view === "games") drawGames();
     else if (state.view === "live") drawLive();
     else drawGame();
-  }
+  } else put($("page"), views.loading);
   drawStatus();
 }
 
@@ -272,14 +308,23 @@ function drawOdds() {
     for (const el of document.querySelectorAll("[data-card]")) {
       const g = find(el.dataset.card);
       if (g) put(el, views.card(g, state.chance.get(g.id)));
+      markScore(g, el);
     }
     return;
   }
   for (const [g, root] of shownGames()) {
     put(part(root, "score"), views.scoreline(g));
-    put(part(root, "odds"), g.state === "post" ? "" : views.oddsBar(g, state.chance.get(g.id), true));
+    put(part(root, "odds"), g.state === "post" ? "" : views.oddsBar(g, state.chance.get(g.id), state.history.get(g.id)?.[0][1]));
+    markScore(g, root);
     drawGraph(g, root);
   }
+}
+
+/** Turns a new score gold for a few seconds, so a change is hard to miss. */
+function markScore(g, el) {
+  const s = g && state.scored.get(g.id);
+  const side = s && Date.now() < s.until ? s.side : "";
+  if ((el.dataset.scored ?? "") !== side) el.dataset.scored = side;
 }
 
 function shownGames() {
@@ -291,7 +336,7 @@ function shownGames() {
 function drawGraph(g, root) {
   const el = part(root, "chart");
   if (!el) return;
-  el.hidden = g.state === "pre" || state.markets.get(g.id) === null;
+  el.hidden = g.state === "pre" || g.held || state.markets.get(g.id) === null;
   if (el.hidden) return;
   const summary = state.summary.get(g.id);
   const points = state.history.get(g.id) ?? [];
@@ -310,7 +355,8 @@ function drawDetails() {
     const summary = state.summary.get(g.id);
     const graph = !part(root, "chart").hidden;
     put(part(root, "chart-title"), graph ? "Chance to win since kickoff" : "");
-    put(part(root, "legend"), graph ? `<span><i class="key away"></i>${data.esc(g.away.name)}</span><span><i class="key home"></i>${data.esc(g.home.name)}</span><span class="soft">Touch or hover to look back</span>` : "");
+    put(part(root, "chart-help"), graph ? `Above the middle, the ${data.esc(g.away.name)} are favored. Below it, the ${data.esc(g.home.name)} are. Touch the graph to look back.` : "");
+    put(part(root, "meta"), views.meta(g, summary));
     put(part(root, "line"), views.lineScore(g));
     put(part(root, "moments"), views.moments(g, summary, state.history.get(g.id) ?? []));
     put(part(root, "plays"), views.plays(g, summary, state.open));
@@ -318,8 +364,10 @@ function drawDetails() {
 }
 
 function drawStatus() {
-  $("status").classList.toggle("bad", !!state.problem);
-  put($("status"), state.problem || (state.updated ? `Updated ${views.clockTime(state.updated)}` : "Loading…"));
+  const el = $("status");
+  el.classList.toggle("bad", !!state.problem);
+  el.role = state.problem ? "alert" : null;
+  put(el, state.problem || (tv.seconds ? `TV delay ${tv.seconds} sec` : state.updated ? `Updated ${views.clockTime(state.updated)}` : ""));
 }
 
 // ---- What the person does ----
@@ -339,7 +387,6 @@ function changeWeek(i) {
   if (!state.weeks[i]) return;
   state.week = state.weeks[i];
   state.games = [];
-  put($("page"), '<p class="empty">Loading…</p>');
   put($("week"), ""); // redraws the picker
   state.loaded = false;
   draw();
@@ -381,12 +428,41 @@ $("saver").addEventListener("change", (e) => {
   kick(prices);
 });
 $("awake").checked = state.awake;
-$("awake").closest("label").hidden = !("wakeLock" in navigator);
+$("awake-row").hidden = !("wakeLock" in navigator);
 $("awake").addEventListener("change", (e) => {
   state.awake = e.target.checked;
   store.set("keep-awake", state.awake ? "on" : "off");
   keepAwake();
 });
+
+// Settings
+const showDelay = (n) => put($("delay-now"), n ? `${n} sec` : "Off");
+function setDelay(n) {
+  tv.seconds = Math.min(MOST_DELAY, Math.max(0, n));
+  store.set("tv-delay", String(tv.seconds));
+  $("delay").value = tv.seconds;
+  showDelay(tv.seconds);
+  release();
+  drawStatus();
+}
+/** Shows whatever has now waited long enough. */
+function release() {
+  if (!tv.waiting) return;
+  tv.flush();
+  drawOdds();
+  drawDetails();
+}
+setInterval(release, 500);
+$("delay").value = tv.seconds;
+showDelay(tv.seconds);
+// Only the final position counts, so sliding past zero cannot spoil anything.
+$("delay").addEventListener("input", (e) => showDelay(+e.target.value));
+$("delay").addEventListener("change", (e) => setDelay(+e.target.value));
+$("delay-less").addEventListener("click", () => setDelay(tv.seconds - 5));
+$("delay-more").addEventListener("click", () => setDelay(tv.seconds + 5));
+$("open-settings").addEventListener("click", () => $("settings").showModal());
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
+
 $("tip-close").addEventListener("click", () => { store.set("tip", "seen"); $("tip").hidden = true; });
 $("page").addEventListener("toggle", (e) => {
   if (e.target.dataset?.drive) state.open.set(e.target.dataset.drive, e.target.open);
@@ -395,7 +471,7 @@ document.addEventListener("visibilitychange", () => {
   keepAwake();
   if (document.hidden) { state.leftAt = Date.now(); return; }
   // After a long break, load the part of each live graph that was missed.
-  if (Date.now() - (state.leftAt ?? 0) > 6e4) for (const g of liveGames()) state.history.delete(g.id);
+  if (Date.now() - (state.leftAt ?? 0) > 6e4) state.asked.clear();
   [scores, markets, prices, plays].forEach(kick);
 });
 new ResizeObserver(() => requestAnimationFrame(() => shownGames().forEach(([g, el]) => drawGraph(g, el)))).observe($("page"));

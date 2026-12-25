@@ -45,6 +45,7 @@
 <link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/delay.js">
 <link rel="modulepreload" href="js/views.js">
 <link rel="modulepreload" href="js/chart.js">
 <link rel="modulepreload" href="js/colors.js">
@@ -57,24 +58,37 @@
     <a href="#/games" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v5H4zM4 14h16v5H4z"/></svg>Games</a>
     <a href="#/live" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16l5-6 4 4 8-9M15 5h5v5"/></svg>Live games<b id="live-count"></b></a>
   </nav>
-  <p id="status" role="status">Loading…</p>
+  <p id="status"></p>
+  <button type="button" id="open-settings" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
 </header>
 <main>
   <div class="controls" id="week-bar">
     <button type="button" id="earlier" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <select id="week" aria-label="Week"></select>
     <button type="button" id="later" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-    <label class="switch"><input id="saver" type="checkbox" role="switch">Data saver</label>
   </div>
-  <div class="controls" id="live-bar" hidden>
-    <label class="switch"><input id="awake" type="checkbox" role="switch">Keep screen on</label>
-  </div>
-  <div id="page"><p class="empty">Loading…</p></div>
+  <div id="page"></div>
   <aside id="tip" hidden>
     <p><b>Use it like an app</b>In Safari, tap Share, then “Add to Home Screen”.</p>
     <button type="button" id="tip-close">Got it</button>
   </aside>
 </main>
+<dialog id="settings" aria-labelledby="settings-title">
+  <form method="dialog">
+    <header><h2 id="settings-title">Settings</h2><button class="done">Done</button></header>
+    <section>
+      <div class="setting"><label for="delay"><b>TV delay</b></label><output id="delay-now" for="delay"></output></div>
+      <div class="stepper">
+        <button type="button" id="delay-less" class="icon" aria-label="5 seconds less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <input id="delay" type="range" min="0" max="180" step="5" aria-describedby="delay-help">
+        <button type="button" id="delay-more" class="icon" aria-label="5 seconds more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+      </div>
+      <p class="soft" id="delay-help">Holds back scores, odds and plays so nothing is spoiled. If the dashboard changes before your TV, add more. After you add time, live games pause while your TV catches up.</p>
+    </section>
+    <label class="setting" id="awake-row"><span><b>Keep screen on</b><small>While Live games is open</small></span><input id="awake" type="checkbox" role="switch"></label>
+    <label class="setting"><span><b>Data saver</b><small>Updates less often to use less data</small></span><input id="saver" type="checkbox" role="switch"></label>
+  </form>
+</dialog>
 <noscript><p class="empty">This dashboard needs JavaScript turned on.</p></noscript>
 </body>
 </html>

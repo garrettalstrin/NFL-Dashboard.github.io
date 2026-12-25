@@ -58,6 +58,7 @@ export function parseGame(event) {
     home: side("home"),
     tv: comp.broadcast ?? "",
     venue: comp.venue?.fullName ?? "",
+    weather: parseWeather(event.weather, comp.venue?.indoor),
     // Only upcoming games keep a spread.
     spread: state === "pre" ? comp.odds?.find((o) => o?.details)?.details ?? "" : "",
     ball: String(sit.possession ?? ""),
@@ -68,6 +69,22 @@ export function parseGame(event) {
     lastPlay: (sit.lastPlay?.text ?? "").trim(),
     timeouts: { away: num(sit.awayTimeouts), home: num(sit.homeTimeouts) },
   };
+}
+
+const SKIES = [
+  ["storm", /thunder|t-?storm/i], ["snow", /snow|flurr|ice|sleet|freezing/i], ["rain", /rain|shower|drizzle/i],
+  ["fog", /fog|haz|mist/i], ["wind", /wind/i], ["partly", /partly|intermittent|mostly (sunny|clear)|some clouds/i],
+  ["cloud", /cloud|overcast|dreary/i], ["night", /clear|moon/i], ["sun", /sun|hot/i],
+];
+
+/** { icon, sky, temp }, or null when unknown. Indoor games have no sky to report. */
+export function parseWeather(w, indoor) {
+  if (indoor) return { icon: "indoor", sky: "Indoors", temp: null };
+  // ESPN sometimes swaps the words and the code, so take whichever one is words.
+  const sky = [w?.displayValue, w?.conditionId].find((v) => v && isNaN(v)) ?? "";
+  const temp = num(w?.temperature ?? w?.highTemperature);
+  if (!sky && temp === null) return null;
+  return { icon: SKIES.find(([, words]) => words.test(sky))?.[0] ?? "cloud", sky, temp };
 }
 
 export function parseScoreboard(data) {
@@ -149,8 +166,15 @@ export function parseSummary(data, game) {
   for (const [t, n] of clock) if (n && n > (periods.at(-1)?.n ?? 0)) periods.push({ n, t });
   return {
     drives: drives.reverse(), events, clock, periods,
+    gust: num(data.gameInfo?.weather?.gust), wet: num(data.gameInfo?.weather?.precipitation),
     start: clock[0]?.[0] ?? null, end: clock.at(-1)?.[0] ?? null,
   };
+}
+
+/** The part of a play worth reading at a glance. */
+export function shortPlay(text) {
+  return text.replace(/^(\([^)]*\)\s*)+/, "").replace(/(TOUCHDOWN)\b.*$/s, "$1").replace(/,\s*Center-.*$/s, "")
+    .replace(/^.*reported in as eligible\.\s*/s, "").trim();
 }
 
 /** Is this play a moment worth marking on the graph? */

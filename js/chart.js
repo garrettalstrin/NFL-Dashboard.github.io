@@ -1,5 +1,6 @@
-// The win-chance graph: one line per team, starting at kickoff, with a badge
-// where something big happened. Drawn as SVG.
+// The win-chance graph, drawn as SVG. One line starts at kickoff. Above the middle
+// the away team is ahead, below it the home team, and the leader's color fills the
+// space. Big plays sit in a lane at each team's own edge, clear of the line.
 import { chanceAt, esc, percents, periodName } from "./data.js";
 
 const MIN = 6e4;
@@ -42,12 +43,37 @@ export function drawChart(el, model) {
 
 function describe({ away, home, points }) {
   const [a, h] = percents(points.at(-1)?.[1]);
-  return `Chance to win since kickoff. ${away.name} ${a}, ${home.name} ${h}. Use the left and right arrow keys to look back.`;
+  return `Chance to win since kickoff. Higher is better for ${away.name}, lower is better for ${home.name}. Now: ${away.name} ${a}, ${home.name} ${h}. Use the left and right arrow keys to look back.`;
+}
+
+const LANE = 24; // room for one row of badges
+const AXIS = 20;
+
+/** Spreads badges out sideways so none overlap, keeping each group centered on its real times. */
+export function spread(items, left, right) {
+  const groups = [];
+  for (const i of items.sort((a, b) => a.at - b.at)) {
+    let g = { items: [i], wide: i.wide, mid: i.at };
+    const place = () => { g.x = Math.max(left, Math.min(g.mid - g.wide / 2, right - g.wide)); };
+    place();
+    while (groups.length && groups.at(-1).x + groups.at(-1).wide + 3 > g.x) {
+      const p = groups.pop();
+      const n = p.items.length + g.items.length;
+      g = { items: [...p.items, ...g.items], wide: p.wide + 3 + g.wide, mid: (p.mid * p.items.length + g.mid * g.items.length) / n };
+      place();
+    }
+    groups.push(g);
+  }
+  for (const g of groups) {
+    let x = g.x;
+    for (const i of g.items) { i.cx = x + i.wide / 2; x += i.wide + 3; }
+  }
+  return items;
 }
 
 function build(model, W, H) {
-  const { away, home, colors, events, periods, live } = model;
-  const m = { top: 14, right: live ? 46 : 70, bottom: 22, left: 34 };
+  const { away, home, colors, events, periods } = model;
+  const m = { top: LANE, right: 12, bottom: LANE + AXIS, left: 44 };
   const [t0, t1] = range(model);
   const w = W - m.left - m.right;
   const h = H - m.top - m.bottom;
@@ -57,58 +83,48 @@ function build(model, W, H) {
   const points = thin(model.points);
   let out = "";
 
-  // Grid
-  for (const p of h > 170 ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.5, 1]) {
+  // Scale: 100% for the away team at the top, 100% for the home team at the bottom.
+  for (const p of h > 130 ? [1, 0.75, 0.5, 0.25, 0] : [1, 0.5, 0]) {
     out += `<line class="${p === 0.5 ? "mid" : "grid"}" x1="${m.left}" x2="${W - m.right}" y1="${f(y(p))}" y2="${f(y(p))}"/>`;
-    out += `<text class="tick" x="${m.left - 6}" y="${f(y(p) + 4)}" text-anchor="end">${p * 100}%</text>`;
+    out += `<text class="tick" x="${m.left - 7}" y="${f(y(p) + 4)}" text-anchor="end">${Math.max(p, 1 - p) * 100}%</text>`;
   }
+  for (const [team, color, at] of [[away, colors.away, LANE / 2 - 3], [home, colors.home, m.top + h + LANE / 2 + 3]])
+    out += `<circle cx="4" cy="${f(at)}" r="4" fill="${color}"/><text class="team" x="12" y="${f(at + 5)}">${esc(team.abbr)}</text>`;
   let labelled = -99;
-  const starts = [{ n: 1, t: t0 }, ...periods.filter((p) => p.n > 1)];
-  for (const { n, t } of starts) {
+  for (const { n, t } of [{ n: 1, t: t0 }, ...periods.filter((p) => p.n > 1)]) {
     const at = x(t);
     if (n > 1) out += `<line class="grid" x1="${f(at)}" x2="${f(at)}" y1="${m.top}" y2="${m.top + h}"/>`;
-    if (at - labelled > 34 && at < W - m.right - 14) {
-      out += `<text class="tick" x="${f(at + (n > 1 ? 4 : 0))}" y="${H - 5}">${periodName(n)}</text>`;
+    if (at - labelled > 34 && at < W - m.right - 20) {
+      out += `<text class="tick" x="${f(at)}" y="${H - 4}">${periodName(n)}</text>`;
       labelled = at;
     }
   }
 
   if (points.length) {
-    const line = (flip) => points.map(([t, p], i) => `${i ? "L" : "M"}${f(x(t))} ${f(y(flip ? 1 - p : p))}`).join("");
+    const line = points.map(([t, p], i) => `${i ? "L" : "M"}${f(x(t))} ${f(y(p))}`).join("");
     const [lt, lp] = points.at(-1);
-    const id = `c${model.id}`;
-    // A wash of the leading team's color, between its line and 50%.
-    out += `<clipPath id="${id}"><rect x="${m.left}" y="${m.top}" width="${w}" height="${h / 2}"/></clipPath>`;
-    for (const [flip, color] of [[false, colors.away], [true, colors.home]])
-      out += `<path clip-path="url(#${id})" fill="${color}" fill-opacity=".16" d="${line(flip)}L${f(x(lt))} ${f(y(0.5))}L${f(x(points[0][0]))} ${f(y(0.5))}Z"/>`;
-    for (const [flip, color] of [[false, colors.away], [true, colors.home]])
-      out += `<path class="line" stroke="${color}" d="${line(flip)}"/>`;
-
-    // Badges sit on the line of the team the play was good for.
-    const used = [];
-    for (const e of events) {
-      const p = e.t && chanceAt(points, Math.max(e.t + 45e3, points[0][0]));
-      if (p === null || p === undefined || e.code === "MISS" && w < 420) continue;
-      const mine = e.team === away.id;
-      const cx = Math.min(Math.max(x(e.t), m.left + 12), W - m.right - 8);
-      let cy = y(mine ? p : 1 - p);
-      const clash = () => used.some(([ux, uy]) => Math.abs(ux - cx) < 25 && Math.abs(uy - cy) < 20);
-      const dir = cy > m.top + h / 2 ? -1 : 1;
-      for (let i = 0; i < 6 && clash(); i++) cy += dir * 20;
-      cy = Math.min(Math.max(cy, m.top + 8), m.top + h - 8);
-      used.push([cx, cy]);
-      out += badge(e, cx, cy, mine ? colors.away : colors.home, mine ? colors.awayInk : colors.homeInk);
+    const mid = y(0.5);
+    for (const [side, color, top] of [["a", colors.away, m.top - 2], ["h", colors.home, mid]]) {
+      const id = `c${model.id}${side}`;
+      out += `<clipPath id="${id}"><rect x="${m.left}" y="${f(top)}" width="${w + 2}" height="${f(h / 2 + 2)}"/></clipPath>
+        <g clip-path="url(#${id})"><path fill="${color}" fill-opacity=".34" d="${line}L${f(x(lt))} ${f(mid)}L${f(x(points[0][0]))} ${f(mid)}Z"/><path class="line" stroke="${color}" d="${line}"/></g>`;
     }
 
-    // Where things stand now
-    const [a, b] = percents(lp);
-    let ya = y(lp);
-    let yb = y(1 - lp);
-    const px = x(lt);
-    out += `<circle class="dot" cx="${f(px)}" cy="${f(ya)}" r="5" fill="${colors.away}"/><circle class="dot" cx="${f(px)}" cy="${f(yb)}" r="5" fill="${colors.home}"/>`;
-    if (Math.abs(ya - yb) < 18) [ya, yb] = ya <= yb ? [y(0.5) - 9, y(0.5) + 9] : [y(0.5) + 9, y(0.5) - 9];
-    for (const [team, text, at] of [[away, a, ya], [home, b, yb]])
-      out += `<text class="end" x="${f(px + 11)}" y="${f(at + 5)}">${esc(team.abbr)}${live ? "" : ` ${esc(text)}`}</text>`;
+    const lanes = { away: [], home: [] };
+    for (const e of events) {
+      const p = e.t && chanceAt(points, Math.max(e.t + 45e3, points[0][0]));
+      if (typeof p !== "number" || (e.code === "MISS" && w < 420)) continue;
+      const at = Math.min(Math.max(x(e.t), m.left), W - m.right);
+      lanes[e.team === away.id ? "away" : "home"].push({ e, p, at, wide: e.code === "MISS" ? 16 : e.code.length > 2 ? 29 : 24 });
+    }
+    for (const side of ["away", "home"]) {
+      const cy = side === "away" ? LANE / 2 - 3 : m.top + h + LANE / 2 + 3;
+      for (const { e, p, at, cx } of spread(lanes[side], m.left - 4, W)) {
+        out += `<path class="stem" d="M${f(cx)} ${f(cy + (side === "away" ? 8 : -8))}L${f(at)} ${f(y(p))}"/>`;
+        out += badge(e, cx, cy, colors[side], colors[`${side}Ink`]);
+      }
+    }
+    out += `<circle class="dot" cx="${f(x(lt))}" cy="${f(y(lp))}" r="6" fill="${lp >= 0.5 ? colors.away : colors.home}"/>`;
   } else {
     out += `<text class="none" x="${m.left + w / 2}" y="${m.top + h / 2 - 8}" text-anchor="middle">Loading the graph…</text>`;
   }
@@ -119,10 +135,10 @@ function badge(e, cx, cy, fill, ink) {
   const f = (n) => n.toFixed(1);
   if (e.code === "MISS")
     return `<g class="badge"><circle cx="${f(cx)}" cy="${f(cy)}" r="7" fill="#141c2b" stroke="${fill}" stroke-width="2"/><path d="M${f(cx - 2.5)} ${f(cy - 2.5)}l5 5m0-5l-5 5" stroke="#f3f6fb" stroke-width="1.5"/></g>`;
-  const wide = e.code.length > 2 ? 27 : 22;
-  // Scores are pills. Turnovers have square corners and a white edge.
+  const wide = e.code.length > 2 ? 29 : 24;
+  // Scores are filled pills. Turnovers are outlined boxes, so shape tells them apart too.
   const take = e.code === "INT" || e.code === "FUM" || e.code === "DN";
-  return `<g class="badge"><rect x="${f(cx - wide / 2)}" y="${f(cy - 8)}" width="${wide}" height="16" rx="${take ? 3 : 8}" fill="${fill}"${take ? ' stroke="#fff" stroke-width="1.5"' : ""}/><text x="${f(cx)}" y="${f(cy + 3.8)}" text-anchor="middle" fill="${ink}">${e.code}</text></g>`;
+  return `<g class="badge"><rect x="${f(cx - wide / 2)}" y="${f(cy - 8)}" width="${wide}" height="16" rx="${take ? 3 : 8}" fill="${take ? "#141c2b" : fill}"${take ? ` stroke="${fill}" stroke-width="2"` : ""}/><text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" fill="${take ? "#f3f6fb" : ink}">${e.code}</text></g>`;
 }
 
 // ---- Looking back in time: mouse, finger or arrow keys ----
