@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NFL Dashboard</title>
+<meta name="description" content="Live NFL scores, plays and Polymarket prices.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14171c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NFL">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://site.api.espn.com" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="boot.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>NFL</h1>
+  <div class="weeks">
+    <button type="button" id="earlier" aria-label="Previous week">‹</button>
+    <select id="week" aria-label="Week"><option>This week</option></select>
+    <button type="button" id="later" aria-label="Next week">›</button>
+  </div>
+  <label class="saver"><input id="saver" type="checkbox"> Data saver</label>
+  <p id="status" role="status">Loading…</p>
+</header>
+<div class="layout">
+  <main id="board"><p class="empty">Loading…</p></main>
+  <aside id="game" aria-label="Selected game">
+    <a class="back" href="#">Close game</a>
+    <div id="game-head"></div>
+    <nav id="game-tabs" aria-label="Game views"></nav>
+    <div id="market-tools" hidden>
+      <div class="find">
+        <input id="search" type="search" placeholder="Search player, team or market" aria-label="Search markets" autocomplete="off">
+        <label><input id="open-only" type="checkbox" checked> Open only</label>
+      </div>
+      <div id="groups" role="group" aria-label="Market groups"></div>
+    </div>
+    <div id="game-body"></div>
+  </aside>
+</div>
+<noscript><p class="empty">This dashboard needs JavaScript turned on.</p></noscript>
+</body>
+</html>
