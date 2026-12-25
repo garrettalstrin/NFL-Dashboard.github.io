@@ -4,47 +4,77 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NFL Dashboard</title>
-<meta name="description" content="Live NFL scores, plays and Polymarket prices.">
+<meta name="description" content="Live NFL scores and each team's chance to win.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#14171c">
+<meta name="theme-color" content="#0b1019">
+<!-- Home Screen app on iPhone and iPad -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NFL">
+<meta name="apple-mobile-web-app-title" content="NFL Odds">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="icons/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-1640x2360.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2360x1640.png" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2388x1668.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-1668x2420.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2420x1668.png" media="(device-width: 834px) and (device-height: 1210px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2732x2048.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-2064x2752.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2752x2064.png" media="(device-width: 1032px) and (device-height: 1376px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-1620x2160.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2160x1620.png" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="icons/splash-1488x2266.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="icons/splash-2266x1488.png" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <link rel="preconnect" href="https://site.api.espn.com" crossorigin>
+<link rel="preconnect" href="https://gamma-api.polymarket.com" crossorigin>
+<link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script type="module" src="boot.js"></script>
+<link rel="modulepreload" href="js/data.js">
+<link rel="modulepreload" href="js/views.js">
+<link rel="modulepreload" href="js/chart.js">
+<link rel="modulepreload" href="js/colors.js">
+<script type="module" src="js/app.js"></script>
 </head>
-<body>
+<body data-view="games">
 <header class="top">
-  <h1>NFL</h1>
-  <div class="weeks">
-    <button type="button" id="earlier" aria-label="Previous week">‹</button>
-    <select id="week" aria-label="Week"><option>This week</option></select>
-    <button type="button" id="later" aria-label="Next week">›</button>
-  </div>
-  <label class="saver"><input id="saver" type="checkbox"> Data saver</label>
+  <h1>NFL Odds</h1>
+  <nav class="tabs" aria-label="Main">
+    <a href="#/games" data-tab="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v5H4zM4 14h16v5H4z"/></svg>Games</a>
+    <a href="#/live" data-tab="live"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16l5-6 4 4 8-9M15 5h5v5"/></svg>Live games<b id="live-count"></b></a>
+  </nav>
   <p id="status" role="status">Loading…</p>
 </header>
-<div class="layout">
-  <main id="board"><p class="empty">Loading…</p></main>
-  <aside id="game" aria-label="Selected game">
-    <a class="back" href="#">Close game</a>
-    <div id="game-head"></div>
-    <nav id="game-tabs" aria-label="Game views"></nav>
-    <div id="market-tools" hidden>
-      <div class="find">
-        <input id="search" type="search" placeholder="Search player, team or market" aria-label="Search markets" autocomplete="off">
-        <label><input id="open-only" type="checkbox" checked> Open only</label>
-      </div>
-      <div id="groups" role="group" aria-label="Market groups"></div>
-    </div>
-    <div id="game-body"></div>
+<main>
+  <div class="controls" id="week-bar">
+    <button type="button" id="earlier" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <select id="week" aria-label="Week"></select>
+    <button type="button" id="later" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <label class="switch"><input id="saver" type="checkbox" role="switch">Data saver</label>
+  </div>
+  <div class="controls" id="live-bar" hidden>
+    <label class="switch"><input id="awake" type="checkbox" role="switch">Keep screen on</label>
+  </div>
+  <div id="page"><p class="empty">Loading…</p></div>
+  <aside id="tip" hidden>
+    <p><b>Use it like an app</b>In Safari, tap Share, then “Add to Home Screen”.</p>
+    <button type="button" id="tip-close">Got it</button>
   </aside>
-</div>
+</main>
 <noscript><p class="empty">This dashboard needs JavaScript turned on.</p></noscript>
 </body>
 </html>
