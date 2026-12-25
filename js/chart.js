@@ -1,7 +1,7 @@
 // The win-chance graph, drawn as SVG. One line starts at kickoff. Above the middle
 // the away team is ahead, below it the home team, and the leader's color fills the
 // space. Big plays sit in a lane at each team's own edge, clear of the line.
-import { chanceAt, esc, percents, periodName } from "./data.js";
+import { chanceAt, esc, percents, periodName } from "./data.js?v=6329663c";
 
 const MIN = 6e4;
 const drawn = new WeakMap();

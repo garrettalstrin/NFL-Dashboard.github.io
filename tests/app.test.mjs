@@ -6,6 +6,7 @@ import * as data from "../js/data.js";
 import * as views from "../js/views.js";
 import { contrast, separation, teamColors } from "../js/colors.js";
 import { range, spread, thin } from "../js/chart.js";
+import { check } from "../stamp.mjs";
 import { canSpoil, delayLine, held, holdBack } from "../js/delay.js";
 
 const load = (n) => JSON.parse(readFileSync(new URL(`fixtures/${n}.json`, import.meta.url)));
@@ -174,4 +175,14 @@ test("held-back games give nothing away", () => {
 test("graph badges never overlap or leave the graph", () => {
   const got = spread([100, 102, 104, 298, 299].map((at) => ({ at, wide: 24 })), 40, 300);
   got.forEach((b, i) => assert.ok(b.cx - 12 >= 40 && b.cx + 12 <= 300 && (!i || b.cx - got[i - 1].cx >= 24)));
+});
+
+test("files carry the current version, so an update never mixes old and new", () => {
+  assert.deepEqual(check().stale, [], "run: node stamp.mjs");
+});
+
+test("every element the app looks up exists in the page", () => {
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  for (const [, id] of app.matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(page.includes(`id="${id}"`), id);
 });

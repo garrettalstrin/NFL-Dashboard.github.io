@@ -31,6 +31,12 @@ Plain JavaScript, HTML and CSS. There is nothing to build or install.
 | `style.css` | Colors and layout |
 | `sw.js` | Lets the app open quickly from the Home Screen |
 
+After changing `index.html`, `style.css` or anything in `js/`, run this so visitors get all the new files together:
+
+```bash
+node stamp.mjs
+```
+
 ## Test it
 
 ```bash

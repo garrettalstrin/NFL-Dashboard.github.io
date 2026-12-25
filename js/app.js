@@ -1,9 +1,9 @@
 // Loads data on a schedule and keeps the screen up to date.
-import * as data from "./data.js";
-import * as views from "./views.js";
-import { teamColors } from "./colors.js";
-import { drawChart } from "./chart.js";
-import { canSpoil, delayLine, holdBack } from "./delay.js";
+import * as data from "./data.js?v=6329663c";
+import * as views from "./views.js?v=6329663c";
+import { teamColors } from "./colors.js?v=6329663c";
+import { drawChart } from "./chart.js?v=6329663c";
+import { canSpoil, delayLine, holdBack } from "./delay.js?v=6329663c";
 
 // How often to refresh, in seconds.
 const EVERY = {
