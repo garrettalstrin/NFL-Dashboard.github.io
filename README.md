@@ -11,6 +11,9 @@ python serve.py
 
 Open the address it prints. A phone or iPad on the same Wi-Fi can use the second address.
 
+Turn on **Data saver** at the top when you are on cellular. Prices then refresh every
+15 seconds instead of streaming. Each device remembers its own choice.
+
 ## Change it
 
 The app is Python. [MicroPython](https://micropython.org) runs it inside the web browser.

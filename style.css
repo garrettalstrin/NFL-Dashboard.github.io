@@ -29,6 +29,7 @@ h1 { font-size: 20px; }
   height: 44px; min-width: 44px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card);
 }
 .weeks select { padding: 0 8px; max-width: 215px; }
+.saver { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; white-space: nowrap; }
 #status { color: var(--soft); font-size: 13px; margin-left: auto; }
 
 /* Cards */
@@ -96,7 +97,7 @@ h2 { margin: 20px 0 10px; font-size: 17px; }
 .find { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 #search { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 8px; background: var(--card); }
 .find label { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; white-space: nowrap; }
-.find [type=checkbox] { width: 20px; height: 20px; accent-color: var(--live); }
+.find [type=checkbox], .saver input { width: 20px; height: 20px; accent-color: var(--live); }
 #groups { display: flex; gap: 8px; margin: 10px -16px 0; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
 #groups button { flex: none; height: 40px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; background: none; }
 #groups button[aria-pressed=true] { background: var(--text); color: var(--page); border-color: var(--text); font-weight: 600; }
@@ -114,6 +115,11 @@ small { color: var(--soft); font-size: 13px; font-weight: 400; }
 .scoring p { font-weight: 600; }
 .tally { color: var(--live); font-size: 14px; }
 
+/* Phones: the week picker shares the first line with the title */
+@media (max-width: 699px) {
+  .weeks { flex: 1 1 0; }
+  .weeks select { flex: 1 1 0; min-width: 0; max-width: none; }
+}
 /* iPad upright: two columns of cards */
 @media (min-width: 700px) {
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

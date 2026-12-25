@@ -8,7 +8,7 @@ import espn
 import polymarket
 import views
 from browser import (OnScreen, Stream, covers_board, document, fetch_json, find,
-                     forget, hidden, local_time, now, set_html)
+                     forget, hidden, local_time, now, recall, remember, set_html)
 from util import cents
 
 
@@ -30,6 +30,7 @@ class App:
         self.group = "Main"
         self.search = ""
         self.open_only = True
+        self.saver = recall("data-saver") == "on"
         self.scores_at = 0       # last good scores
         self.scores_due = 0
         self.summary_due = 0
@@ -85,12 +86,15 @@ class App:
         wait = config.SCORES_IDLE
         for g in self.games:
             if g["state"] == "in":
-                wait = config.SCORES_LIVE
+                wait = self.live_wait()
                 break
             if g["state"] == "pre" and g["start"] and g["start"] - now() < 1200:
                 wait = config.SCORES_SOON
         self.scores_due = now() + wait
         self.draw()
+
+    def live_wait(self):
+        return config.SAVER_SCORES if self.saver else config.SCORES_LIVE
 
     async def load_markets(self, game, props=False):
         info = self.market_info(game["id"])
@@ -145,10 +149,12 @@ class App:
             for g in self.games:
                 cards |= set([m["token"] for m in self.market_info(g["id"])["picks"]
                               if not m["closed"]])
-        if (rows | cards) - self.shown:
+        on_screen = cards | (rows & self.on_screen.tokens)
+        shown = on_screen if self.saver else rows | cards
+        if shown - self.shown:
             self.prices_due = 0     # get the new ones right away
-        self.shown = rows | cards
-        wanted = cards | (rows & self.on_screen.tokens)
+        self.shown = shown
+        wanted = set() if self.saver else on_screen
         if wanted != self.stream.wanted:
             self.stream.watch(wanted)
 
@@ -215,7 +221,9 @@ class App:
             text = "Loading…"
         else:
             text = "Scores " + local_time(self.scores_at, False)
-            if self.stream.wanted:
+            if self.saver:
+                text += " · Prices every %d sec" % config.SAVER_PRICES
+            elif self.stream.wanted:
                 text += " · Prices " + ("streaming" if self.stream.healthy() else "every few seconds")
         set_html("status", text)
 
@@ -282,6 +290,15 @@ class App:
         self.draw_detail()
         self.watch()
 
+    def on_saver(self, event):
+        self.saver = bool(event.target.checked)
+        remember("data-saver", "on" if self.saver else "off")
+        if self.saver:
+            self.stream.close()
+        self.watch()
+        self.scores_due = self.summary_due = self.prices_due = 0
+        self.draw_status()
+
     def go_to_week(self, index):
         if not 0 <= index < len(self.weeks):
             return
@@ -346,14 +363,15 @@ class App:
             game = self.game()
             if game and self.tab != "markets" and not hidden() and (
                     now() >= self.summary_due or game["id"] not in self.summaries):
-                self.summary_due = now() + (config.SCORES_LIVE if game["state"] == "in" else 300)
+                self.summary_due = now() + (self.live_wait() if game["state"] == "in" else 300)
                 await self.load_summary()
             await asyncio.sleep(0.5)
 
     async def prices_loop(self):
         while True:
             if not hidden() and self.shown and now() >= self.prices_due:
-                self.prices_due = now() + (config.PRICES_STREAMING if self.stream.healthy()
+                self.prices_due = now() + (config.SAVER_PRICES if self.saver else
+                                           config.PRICES_STREAMING if self.stream.healthy()
                                            else config.PRICES_FALLBACK)
                 await self.load_prices()
             await asyncio.sleep(0.5)
@@ -375,6 +393,8 @@ class App:
         document.addEventListener("click", self.on_click)
         find("search").addEventListener("input", self.on_search)
         find("open-only").addEventListener("change", self.on_open_only)
+        find("saver").checked = self.saver
+        find("saver").addEventListener("change", self.on_saver)
         find("week").addEventListener("change", self.on_week)
         find("earlier").addEventListener("click", lambda e: self.step_week(-1))
         find("later").addEventListener("click", lambda e: self.step_week(1))

@@ -46,6 +46,20 @@ def local_time(seconds, day=True):
     return js.Date.new(seconds * 1000.0).toLocaleString("en-US", to_js(options))
 
 
+def remember(key, value):
+    try:
+        js.localStorage.setItem(key, value)
+    except Exception:
+        pass    # private browsing can refuse; the setting just won't stick
+
+
+def recall(key):
+    try:
+        return js.localStorage.getItem(key)
+    except Exception:
+        return None
+
+
 _drawn = {}
 
 

@@ -13,6 +13,8 @@ MARKETS_LIVE = 300       # market lists (Polymarket caches these for 5 minutes)
 MARKETS_IDLE = 1800
 PRICES_STREAMING = 20    # double-check prices while the stream is healthy
 PRICES_FALLBACK = 4      # poll prices when the stream is down
+SAVER_SCORES = 20        # data saver: live scores and plays
+SAVER_PRICES = 15        # data saver: prices (nothing is streamed)
 PAINT = 0.25             # how often new prices are drawn on screen
 
 # ESPN abbreviation -> Polymarket abbreviation, where they differ.
