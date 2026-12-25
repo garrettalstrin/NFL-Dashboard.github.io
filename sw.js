@@ -1,8 +1,8 @@
 // Keeps a copy of the app's own files, so it opens fast from the Home Screen
 // and still opens with no signal. Scores and odds are never stored.
-const CACHE = "nfl-odds-2";
+const CACHE = "probawatch-1";
 const FILES = ["./", "style.css", "js/app.js", "js/data.js", "js/delay.js", "js/feed.js", "js/views.js", "js/chart.js", "js/colors.js",
-  "fonts/barlow-600.woff2", "fonts/barlow-700.woff2", "manifest.webmanifest", "icons/icon-192.png"];
+  "fonts/outfit.woff2", "fonts/figtree.woff2", "manifest.webmanifest", "icons/favicon.svg", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

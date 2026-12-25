@@ -1,12 +1,16 @@
 // Builds the HTML for each part of the screen.
-import { chanceAt, esc, percents, periodName, shortPlay, timeLeft } from "./data.js?v=da7c8343";
-import { teamColors } from "./colors.js?v=da7c8343";
+import { chanceAt, esc, percents, periodName, shortPlay, timeLeft } from "./data.js?v=33d688f6";
+import { teamColors } from "./colors.js?v=33d688f6";
 
 const logo = (t, size = 44) => t.logo
   ? `<img class="logo" src="${esc(t.logo)}" alt="" width="${size}" height="${size}" decoding="async">`
   : `<span class="logo" style="width:${size}px;height:${size}px"></span>`;
 
-const football = '<svg class="ball" viewBox="0 0 24 16" role="img" aria-label="has the ball"><path d="M1 8Q12-5 23 8Q12 21 1 8Z"/><path d="M8 8h8M10 6v4M12 6v4M14 6v4" stroke="#0b1019" stroke-width="1.3"/></svg>';
+/** One icon from the set in index.html. */
+export const icon = (name) => `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const liveTag = '<span class="live-tag">Live</span>';
+
+const football = '<svg class="ball" viewBox="0 0 24 24" role="img" aria-label="has the ball"><g transform="rotate(-40 12 12)"><path d="M0.5 12Q5 4.5 12 4.5T23.5 12Q19 19.5 12 19.5T0.5 12Z"/><path d="M7.5 12h9M10 9.5v5M14 9.5v5" fill="none" stroke="#141414" stroke-width="1.8"/></g></svg>';
 
 export const tint = (game) => {
   const c = teamColors(game);
@@ -24,26 +28,12 @@ export function until(ms, now = Date.now()) {
   return "";
 }
 
-const CLOUD = '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z"/>';
-const HIGH = '<path d="M7 14h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 7.1 3.5 3.5 0 0 0 7 14z"/>';
-const SKY = {
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
-  night: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
-  partly: `<path d="M9 3v1.5M3.5 8.5H5M4.8 4.8l1 1M13.2 4.8l-1 1"/>${CLOUD}`,
-  cloud: CLOUD,
-  rain: `${HIGH}<path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>`,
-  snow: `${HIGH}<path d="M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01" stroke-width="2.6"/>`,
-  storm: `${HIGH}<path d="M12.5 15l-2.5 3.5h3.5L11 22"/>`,
-  fog: `${HIGH}<path d="M6 17.5h12M8 21h8"/>`,
-  wind: '<path d="M3 9h11a2.5 2.5 0 1 0-2.5-2.5M3 13h15a2.5 2.5 0 1 1-2.5 2.5M3 17h7"/>',
-  indoor: '<path d="M3 19v-6a9 6 0 0 1 18 0v6zM3 13h18M9 19v-3h6v3"/>',
-};
 /** A small icon with the temperature, or "Indoors". */
 export const weather = (w, long = false) => !w ? "" :
-  `<span class="weather"><svg viewBox="0 0 24 24" aria-hidden="true">${SKY[w.icon]}</svg>${
+  `<span class="weather">${icon(w.icon)}${
     w.temp === null ? esc(w.sky) : `${w.temp}°${long ? "F" : ""}${w.sky ? (long ? ` ${esc(w.sky)}` : `<span class="sr"> ${esc(w.sky)}</span>`) : ""}`}</span>`;
 
-const HOLD = '<p class="soft hold">Waiting to match your TV delay</p>';
+const HOLD = `<p class="soft hold">${icon("clock")}Matching your TV delay</p>`;
 
 /** The two-color bar and the percentages above it. Left is always the away team. */
 export function oddsBar(game, chance, before) {
@@ -53,54 +43,95 @@ export function oddsBar(game, chance, before) {
   const lead = chance > 0.5 ? "away" : chance < 0.5 ? "home" : "";
   const [ka, kh] = percents(before);
   return `<div class="odds" role="img" aria-label="Chance to win: ${esc(game.away.name)} ${a}, ${esc(game.home.name)} ${h}">
-    <div class="odds-nums"><b class="${lead === "home" ? "behind" : ""}">${esc(a)}</b><span>chance to win${typeof before === "number" ? `<br>${esc(ka)} – ${esc(kh)} at kickoff` : ""}</span><b class="${lead === "away" ? "behind" : ""}">${esc(h)}</b></div>
-    <div class="bar"><i style="flex-grow:${Math.max(chance, 0.01)}"></i><i style="flex-grow:${Math.max(1 - chance, 0.01)}"></i></div></div>`;
+    <div class="odds-nums"><b class="${lead === "home" ? "behind" : ""}">${esc(a)}</b><span><em>Chance to win</em>${typeof before === "number" ? `${esc(ka)} – ${esc(kh)} at kickoff` : ""}</span><b class="${lead === "away" ? "behind" : ""}">${esc(h)}</b></div>
+    ${splitBar(chance)}</div>`;
 }
 
 // ---- Games page -----------------------------------------------------------
 
-/** One team per row: name, score, chance. The bars share a left edge so they are easy to compare. */
-function cardTeam(game, side, chance) {
-  const t = game[side];
-  const other = game[side === "away" ? "home" : "away"];
-  const odds = game.state !== "post" && !game.held && typeof chance === "number";
-  const mine = side === "away" ? chance : 1 - chance;
-  const dim = game.state === "post" ? !t.winner && other.winner : odds && mine < 0.5;
-  return `<div class="row ${side}${dim ? " dim" : ""}">${logo(t, 40)}<div class="who"><b>${esc(t.name)}</b><small>${esc(t.record)}</small>${game.state === "in" && game.ball === t.id ? football : ""}</div>
-    ${game.state === "pre" ? "" : `<span class="score">${t.score}</span>`}
-    ${odds ? `<b class="pct">${esc(percents(chance)[side === "away" ? 0 : 1])}</b><div class="track"><i style="width:${Math.max(mine * 100, 1).toFixed(1)}%"></i></div>` : ""}</div>`;
-}
-
+/**
+ * One game. On wide screens it is a row, and every row's bar shares one scale with a
+ * mark at 50%, so a whole day can be compared at a glance. On phones it is a card.
+ */
 export function card(game, chance) {
-  const top = game.state === "in"
-    ? `<span class="live-tag">Live</span>${game.held ? "" : `<b>${esc(timeLeft(game))}</b>`}`
-    : game.state === "pre" ? `<b>${game.tbd || !game.start ? "Time to be decided" : clockTime(game.start)}</b>` : `<b>${esc(game.detail)}</b>`;
-  const odds = game.state !== "post" && !game.held;
-  const foot = [game.state === "post" ? "" : esc(game.tv), game.state === "post" ? "" : weather(game.weather), game.spread ? `Spread ${esc(game.spread)}` : ""].filter(Boolean);
-  return `<div class="card-top"><span>${top}</span>${odds ? `<small>${typeof chance === "number" ? "Chance to win" : "No win odds yet"}</small>` : ""}</div>
-    ${cardTeam(game, "away", chance)}${cardTeam(game, "home", chance)}${game.held ? HOLD : ""}
-    ${foot.length ? `<div class="foot">${foot.map((v) => `<span>${v}</span>`).join("")}</div>` : ""}`;
+  const post = game.state === "post";
+  const odds = !post && !game.held && typeof chance === "number";
+  const team = (side, mine) => {
+    const t = game[side];
+    const other = game[side === "away" ? "home" : "away"];
+    const dim = (post ? !t.winner && other.winner : odds && mine < 0.5) ? " dim" : "";
+    return {
+      who: `<div class="team ${side}${dim}">${logo(t, 36)}<b>${esc(t.name)}</b><small>${esc(t.record)}</small>${game.state === "in" && game.ball === t.id ? football : ""}</div>`,
+      score: game.state === "pre" ? "" : `<b class="score ${side}${dim}">${t.score}</b>`,
+      pct: odds ? `<b class="pct ${side}${dim}">${esc(percents(chance)[side === "away" ? 0 : 1])}</b>` : "",
+    };
+  };
+  const a = team("away", chance);
+  const h = team("home", 1 - chance);
+  const when = game.state === "in" ? `${liveTag}${game.held ? "" : `<b>${esc(timeLeft(game))}</b>`}`
+    : post ? `<b>${esc(game.detail)}</b>` : `<b>${game.tbd || !game.start ? "Time TBD" : clockTime(game.start)}</b>`;
+  const middle = game.held ? HOLD : post ? `<p class="soft result">${esc(result(game))}</p>`
+    : odds ? splitBar(chance) : '<p class="soft result">No win odds yet</p>';
+  const info = post ? "" : `<div class="info"><span>${game.tv ? `${icon("tv")}<span class="tv">${esc(game.tv)}</span>` : ""}</span>${weather(game.weather) || "<span></span>"}<span>${game.spread ? `<span class="sr">Spread </span>${esc(game.spread)}` : ""}</span></div>`;
+  return `<div class="when">${when}</div>${a.who}${a.score}${a.pct}<div class="mid">${middle}</div>${h.pct}${h.score}${h.who}${info}${icon("next")}`;
 }
 
-export const loading = `<div class="cards" role="status" aria-label="Loading games">${'<div class="card ghost"></div>'.repeat(6)}</div>`;
+const splitBar = (chance) => `<div class="bar"><i style="flex-grow:${Math.max(chance, 0.01)}"></i><i style="flex-grow:${Math.max(1 - chance, 0.01)}"></i></div>`;
+
+const margin = (g) => Math.abs(g.away.score - g.home.score);
+/** "Eagles by 7" */
+function result(g) {
+  const won = g.away.winner ? g.away : g.home.winner ? g.home : null;
+  return won ? `${won.name} by ${margin(g)}` : "Tie";
+}
+
+export const loading = `<div class="board" role="status" aria-label="Loading games"><section><div class="cards">${'<div class="card ghost"></div>'.repeat(6)}</div></section></div>`;
+
+/** The few games worth knowing about first, picked from the odds or the final scores. */
+export function highlights(games, chances) {
+  const stat = (name, label, g, value, note) =>
+    `<a class="stat" href="#/game/${g.id}">${icon(name)}<small>${label}</small><b>${esc(value)}</b><span>${esc(note)}</span></a>`;
+  const names = (g) => `${g.away.name} at ${g.home.name}`;
+  const least = (list, by) => list.reduce((a, b) => (by(b) < by(a) ? b : a));
+  const open = games.filter((g) => g.state !== "post" && !g.held && typeof chances.get(g.id) === "number");
+  const done = games.filter((g) => g.state === "post");
+  let out = "";
+  if (open.length > 1) {
+    const p = (g) => chances.get(g.id);
+    const edge = (g) => Math.abs(p(g) - 0.5);
+    const close = least(open, edge);
+    const sure = least(open, (g) => -edge(g));
+    const best = p(sure) >= 0.5 ? 0 : 1;
+    const next = games.find((g) => g.state === "pre" && g.start && !g.tbd);
+    if (next) out += stat("clock", "Next kickoff", next, clockTime(next.start), names(next));
+    out += stat("scale", "Closest odds", close, percents(p(close)).join(" – "), names(close));
+    out += stat("star", "Biggest favorite", sure, percents(p(sure))[best], `${best ? sure.home.name : sure.away.name} ${best ? "vs" : "at"} ${best ? sure.away.name : sure.home.name}`);
+  } else if (done.length > 1) {
+    const close = least(done, margin);
+    const wide = least(done, (g) => -margin(g));
+    out += stat("scale", "Closest finish", close, `${close.away.score}–${close.home.score}`, names(close));
+    out += stat("star", "Biggest win", wide, `${wide.away.score}–${wide.home.score}`, names(wide));
+  }
+  return out && `${out}<div class="stat">${icon("flag")}<small>Games finished</small><b>${done.length} of ${games.length}</b><div class="done-bar" aria-hidden="true"><i style="width:${(100 * done.length) / games.length}%"></i></div></div>`;
+}
 
 export function board(games) {
   if (!games.length) return '<p class="empty">No games this week.</p>';
-  const cards = (list) => `<div class="cards">${list.map((g) =>
-    `<a class="card ${g.state}" href="#/game/${g.id}" data-card="${g.id}" style="${tint(g)}"></a>`).join("")}</div>`;
+  const list = (title, found, extra = "") => `<section><div class="day"><h2>${title}</h2>${extra || `<small>${found.length} ${found.length === 1 ? "game" : "games"}</small>`}</div>
+    <div class="cards">${found.map((g) => `<a class="card ${g.state}" href="#/game/${g.id}" data-card="${g.id}" style="${tint(g)}"></a>`).join("")}</div></section>`;
   let out = "";
   const live = games.filter((g) => g.state === "in");
-  const section = (n) => `<section style="--n:${n}">`;
-  if (live.length) out += `${section(live.length)}<h2>Live now <a class="more" href="#/live">Open live view</a></h2>${cards(live)}</section>`;
+  if (live.length) out += list("Live now", live, `<a class="btn" href="#/live">${icon("live")}Open live view</a>`);
   const days = new Map();
   for (const g of games.filter((v) => v.state === "pre")) {
     const day = g.start ? dayName(g.start) : "To be decided";
     days.set(day, [...(days.get(day) ?? []), g]);
   }
-  for (const [day, list] of days) out += `${section(list.length)}<h2>${esc(day)}</h2>${cards(list)}</section>`;
+  for (const [day, found] of days) out += list(esc(day), found);
   const done = games.filter((g) => g.state === "post");
-  if (done.length) out += `${section(done.length)}<h2>Final</h2>${cards(done)}</section>`;
-  return `<div class="board">${out}</div>`;
+  if (done.length) out += list("Final", done);
+  const heads = '<div class="heads" aria-hidden="true"><span>Time</span><span>Away</span><span>Chance to win</span><span>Home</span><span>TV</span><span>Weather</span><span>Spread</span></div>';
+  return `<div class="stats" data-part="stats"></div><div class="board">${live.length || days.size ? heads : ""}${out}</div>`;
 }
 
 // ---- Live page and game page ----------------------------------------------
@@ -115,7 +146,7 @@ export function scoreline(game) {
   const score = (side) => game.state === "pre" ? "" :
     `<span class="points ${side}">${game[side].score}${game.state === "in" && game.ball === game[side].id ? football : ""}</span>`;
   const middle = game.state === "in"
-    ? `<span class="live-tag">Live</span><b class="time">${game.held ? "" : esc(timeLeft(game))}</b>`
+    ? `${liveTag}<b class="time">${game.held ? "" : esc(timeLeft(game))}</b>`
     : game.state === "pre"
       ? `<b class="time">${game.tbd || !game.start ? "TBD" : clockTime(game.start)}</b><span class="soft">${game.start ? esc(new Date(game.start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })) : ""}</span>`
       : `<b class="time">${esc(game.detail)}</b>`;
@@ -133,23 +164,25 @@ export function situation(game) {
     field = `<div class="field" aria-hidden="true"><i class="zone away"></i><div class="grass"><i class="first" style="left:${first}%"></i><i class="spot ${homeBall ? "left" : "right"}" style="left:${at}%"></i></div><i class="zone home"></i></div>`;
   }
   const down = game.down ? `<p class="down"><b>${esc(game.down)}</b>${game.redZone ? '<span class="red">Red zone</span>' : ""}</p>` : "";
-  const last = game.lastPlay ? `<p class="last"><small>Last play</small>${esc(game.lastPlay)}</p>` : "";
+  const last = game.lastPlay ? `<p class="last"><small>Last play</small><span>${esc(game.lastPlay)}</span></p>` : "";
   return down + field + last;
 }
 
 /** The empty frame for one game on the Live page. app.js fills in each part. */
 export const tile = (g) => `<article class="tile" data-tile="${g.id}" style="${tint(g)}">
   <a class="cover" href="#/game/${g.id}" data-part="score" aria-label="Open ${esc(g.away.name)} at ${esc(g.home.name)}"></a>
-  <div data-part="odds"></div><div class="situation" data-part="now"></div><div class="chart" data-part="chart" tabindex="0" role="img"></div></article>`;
+  <div data-part="odds"></div><div class="situation" data-part="now"></div><div class="chart" data-part="chart" tabindex="0" role="img"></div>
+  <a class="btn" href="#/game/${g.id}">${icon("games")}Every play<span class="sr"> of ${esc(g.away.name)} at ${esc(g.home.name)}</span></a></article>`;
 
 export function noneLive(next) {
-  return `<div class="idle"><h2>No games are live right now</h2>${next?.start
+  return `<div class="idle">${icon("live")}<h2>No games are live right now</h2>${next?.start
     ? `<p>${esc(next.away.name)} at ${esc(next.home.name)} is next, ${esc(dayName(next.start))} at ${clockTime(next.start)}.</p>` : ""}
-    <p class="soft">Leave this page open and games appear here at kickoff.</p></div>`;
+    <p class="soft">Leave this page open and games appear here at kickoff.</p>
+    <a class="btn main" href="#/games">${icon("games")}See all games</a></div>`;
 }
 
 export const gamePage = (g) => `<div class="game" style="${tint(g)}">
-  <a class="back" href="#/games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Games</a>
+  <a class="btn" href="#/games">${icon("prev")}All games</a>
   <div class="hero"><div data-part="score"></div><p class="meta" data-part="meta"></p></div>
   <div class="game-cols"><div><div class="panel"><div data-part="odds"></div><h3 data-part="chart-title"></h3><p class="soft" data-part="chart-help"></p><div class="chart tall" data-part="chart" tabindex="0" role="img"></div></div>
   <div class="panel situation" data-part="now"></div><div class="panel" data-part="line"></div><div class="panel" data-part="moments"></div></div>
@@ -159,9 +192,9 @@ export const gamePage = (g) => `<div class="game" style="${tint(g)}">
 export function meta(game, summary) {
   const sky = weather(game.weather, true);
   const outside = game.weather && game.weather.icon !== "indoor" && game.state !== "post";
-  return [esc(game.venue), game.state === "post" ? "" : sky,
-    outside && summary?.gust ? `Wind gusts ${summary.gust} mph` : "",
-    outside && game.state === "pre" && summary?.wet ? `${summary.wet}% chance of rain or snow` : ""].filter(Boolean).map((v) => `<span>${v}</span>`).join("");
+  return [game.venue && icon("pin") + esc(game.venue), game.state === "post" ? "" : sky,
+    outside && summary?.gust ? `${icon("wind")}Gusts ${summary.gust} mph` : "",
+    outside && game.state === "pre" && summary?.wet ? `${icon("rain")}${summary.wet}% chance of rain or snow` : ""].filter(Boolean).map((v) => `<span>${v}</span>`).join("");
 }
 
 export function lineScore(game) {
@@ -192,8 +225,8 @@ export function moments(game, summary, points) {
     const top = !called && most >= 10 && Math.abs(swing ?? 0) === most;
     if (top) called = true;
     const t = teamOf(game, e.team);
-    const move = swing === null ? "" : `<span class="move"><b>${swing > 0 ? "+" : swing < 0 ? "−" : ""}${Math.abs(swing)}</b><small>${esc(percents(before)[0])} → ${esc(percents(after)[0])}</small></span>`;
-    return `<li${top ? ' class="top"' : ""}><span class="tag ${side}">${e.code}</span><div>${top ? '<small class="call">Biggest swing</small>' : ""}<b>${esc(t.name)} · ${esc(e.label)}</b>
+    const move = swing === null ? "" : `<span class="move"><b>${swing > 0 ? "+" : swing < 0 ? "−" : ""}${Math.abs(swing)}</b><small>${esc(percents(before)[0])} to ${esc(percents(after)[0])}</small></span>`;
+    return `<li${top ? ' class="biggest"' : ""}><span class="tag ${side}">${e.code}</span><div>${top ? `<small class="call">${icon("swing")}Biggest swing</small>` : ""}<b>${esc(t.name)} · ${esc(e.label)}</b>
       <p>${esc(shortPlay(e.text))}</p><small>${periodName(e.period)} ${esc(e.clock)} · ${esc(game.away.abbr)} ${e.away}, ${esc(game.home.abbr)} ${e.home}</small></div>${move}</li>`;
   });
   return `<h3>Big moments</h3><p class="soft">How much each play moved that team's chance to win</p><ul class="moments">${rows.join("")}</ul>`;
@@ -207,7 +240,7 @@ export function plays(game, summary, open) {
   return `<h3>Every play</h3>${summary.drives.map((d, i) => {
     const t = teamOf(game, d.team);
     const shown = open.has(d.id) ? open.get(d.id) : i === 0 && game.state === "in";
-    return `<details data-drive="${esc(d.id)}"${shown ? " open" : ""}><summary><i class="key ${sideOf(game, d.team)}"></i><b>${esc(t.abbr)}</b><span>${esc(d.result || (i === 0 && game.state === "in" ? "Driving now" : ""))}</span><small>${esc(d.about)}</small></summary>
+    return `<details data-drive="${esc(d.id)}"${shown ? " open" : ""}><summary><i class="key ${sideOf(game, d.team)}"></i><b>${esc(t.abbr)}</b><span>${esc(d.result || (i === 0 && game.state === "in" ? "Driving now" : ""))}</span><small>${esc(d.about)}</small>${icon("down")}</summary>
       <ol>${d.plays.map((p) => `<li><small>${periodName(p.period)} ${esc(p.clock)}</small><div>${p.event ? `<span class="tag ${sideOf(game, p.event.team)}">${p.event.code}</span>` : ""}${p.down ? `<small>${esc(p.down)}</small>` : ""}<p>${esc(p.text)}</p></div></li>`).join("")}</ol></details>`;
   }).join("")}`;
 }

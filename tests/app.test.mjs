@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as data from "../js/data.js";
 import * as views from "../js/views.js";
-import { contrast, separation, teamColors } from "../js/colors.js";
+import { SURFACE, contrast, separation, teamColors } from "../js/colors.js";
 import { bars, range, spread, thin } from "../js/chart.js";
 import { check } from "../stamp.mjs";
 import { tradeFeed } from "../js/feed.js";
@@ -114,7 +114,7 @@ test("every pair of team colors is visible and distinct", () => {
   for (const away of teams) for (const home of teams) {
     if (away.abbr === home.abbr) continue;
     const c = teamColors({ away, home });
-    if (contrast(c.away, "#141c2b") < 3 || contrast(c.home, "#141c2b") < 3 || separation(c.away, c.home) < 1) bad.push(`${away.abbr}-${home.abbr} ${c.away} ${c.home} ${c.score.toFixed(2)}`);
+    if (contrast(c.away, SURFACE) < 3 || contrast(c.home, SURFACE) < 3 || separation(c.away, c.home) < 1) bad.push(`${away.abbr}-${home.abbr} ${c.away} ${c.home} ${c.score.toFixed(2)}`);
     if (contrast(c.awayInk, c.away) < 4.5 || contrast(c.homeInk, c.home) < 4.5) bad.push(`ink ${away.abbr}-${home.abbr}`);
   }
   assert.deepEqual(bad, []);
@@ -176,6 +176,22 @@ test("held-back games give nothing away", () => {
 test("graph badges never overlap or leave the graph", () => {
   const got = spread([100, 102, 104, 298, 299].map((at) => ({ at, wide: 24 })), 40, 300);
   got.forEach((b, i) => assert.ok(b.cx - 12 >= 40 && b.cx + 12 <= 300 && (!i || b.cx - got[i - 1].cx >= 24)));
+});
+
+test("every icon exists, buttons are never bare text, and no template code leaks onto the page", () => {
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const { games } = board();
+  const g = pick("PHI");
+  const summary = data.parseSummary(load("final"), g);
+  const points = data.parseHistory(load("history"), { flip: false }, g.start);
+  const chances = new Map(games.map((v, i) => [v.id, 0.4 + i / 10]));
+  const html = [views.board(games), views.highlights(games, chances), views.highlights([g, pick("CHI")].map((v) => ({ ...v, state: "post" })), chances),
+    ...games.flatMap((v) => [views.card(v, 0.6), views.tile(v), views.gamePage(v), views.scoreline(v), views.situation(v), views.meta(v, summary)]),
+    views.card(held(g)), views.moments(g, summary, points), views.plays(g, summary, new Map()), views.noneLive(pick("DEN"))].join("");
+  assert.ok(html.includes("Biggest swing"));
+  assert.ok(!/\$\{|undefined|NaN/.test(html));
+  for (const [, name] of (page + html).matchAll(/href="#i-([\w-]+)"/g)) assert.ok(page.includes(`id="i-${name}"`), name);
+  for (const [tag] of (page + html).matchAll(/<button.*?<\/button>|<a class="btn.*?<\/a>/gs)) assert.ok(tag.includes("<svg"), tag);
 });
 
 test("files carry the current version, so an update never mixes old and new", () => {

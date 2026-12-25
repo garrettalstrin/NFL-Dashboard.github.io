@@ -2,7 +2,8 @@
 // the away team is ahead, below it the home team, and the leader's color fills the
 // space. Big plays sit in a lane at each team's own edge, clear of the line.
 // Quiet bars along the bottom show how many dollars were traded.
-import { chanceAt, dollars, esc, percents, periodName } from "./data.js?v=da7c8343";
+import { chanceAt, dollars, esc, percents, periodName } from "./data.js?v=33d688f6";
+import { SURFACE } from "./colors.js?v=33d688f6";
 
 const MIN = 6e4;
 const drawn = new WeakMap();
@@ -50,6 +51,7 @@ function describe({ away, home, points }) {
 const LANE = 24; // room for one row of badges
 const AXIS = 20;
 const VOLUME = 36; // room for the trading bars
+const TAG = 44; // room on the right for the current chance
 
 /** Dollars traded in equal steps from kickoff. Steps get longer so bars never get too thin to see. */
 export function bars(trades, points, t0, t1, width) {
@@ -96,7 +98,7 @@ export function spread(items, left, right) {
 
 function build(model, W, H) {
   const { away, home, colors, events, periods } = model;
-  const m = { top: LANE, right: 12, bottom: LANE + VOLUME + AXIS, left: 44 };
+  const m = { top: LANE, right: TAG + 6, bottom: LANE + VOLUME + AXIS, left: 44 };
   const [t0, t1] = range(model);
   const w = W - m.left - m.right;
   const h = H - m.top - m.bottom;
@@ -108,16 +110,16 @@ function build(model, W, H) {
 
   // Scale: 100% for the away team at the top, 100% for the home team at the bottom.
   for (const p of h > 130 ? [1, 0.75, 0.5, 0.25, 0] : [1, 0.5, 0]) {
-    out += `<line class="${p === 0.5 ? "mid" : "grid"}" x1="${m.left}" x2="${W - m.right}" y1="${f(y(p))}" y2="${f(y(p))}"/>`;
+    out += `<line class="${p === 0.5 ? "mid-line" : "grid"}" x1="${m.left}" x2="${W - m.right}" y1="${f(y(p))}" y2="${f(y(p))}"/>`;
     out += `<text class="tick" x="${m.left - 7}" y="${f(y(p) + 4)}" text-anchor="end">${Math.max(p, 1 - p) * 100}%</text>`;
   }
   for (const [team, color, at] of [[away, colors.away, LANE / 2 - 3], [home, colors.home, m.top + h + LANE / 2 + 3]])
-    out += `<circle cx="4" cy="${f(at)}" r="4" fill="${color}"/><text class="team" x="12" y="${f(at + 5)}">${esc(team.abbr)}</text>`;
+    out += `<circle cx="4" cy="${f(at)}" r="4" fill="${color}"/><text class="team-name" x="12" y="${f(at + 5)}">${esc(team.abbr)}</text>`;
   let labelled = -99;
   for (const { n, t } of [{ n: 1, t: t0 }, ...periods.filter((p) => p.n > 1)]) {
     const at = x(t);
     if (n > 1) out += `<line class="grid" x1="${f(at)}" x2="${f(at)}" y1="${m.top}" y2="${m.top + h}"/>`;
-    if (at - labelled > 34 && at < W - m.right - 20) {
+    if (at - labelled > 34 && at < W - m.right - 14) {
       out += `<text class="tick" x="${f(at)}" y="${H - 4}">${periodName(n)}</text>`;
       labelled = at;
     }
@@ -128,7 +130,7 @@ function build(model, W, H) {
   if (points.length && most) {
     const base = H - AXIS + 1;
     const wide = Math.max((w * traded.step) / (t1 - t0) - 1.5, 1);
-    out += `<text class="tick vol-tick" x="0" y="${base - 2}">Volume</text>`;
+    out += `<text class="tick" x="0" y="${base - 2}">Volume</text>`;
     for (const b of traded.list) {
       // Square root, so one huge trade does not flatten every other bar. Touching shows the real amount.
       const tall = Math.max(Math.sqrt(b.usd / most) * (VOLUME - 4), 1);
@@ -144,7 +146,7 @@ function build(model, W, H) {
     for (const [side, color, top] of [["a", colors.away, m.top - 2], ["h", colors.home, mid]]) {
       const id = `c${model.id}${side}`;
       out += `<clipPath id="${id}"><rect x="${m.left}" y="${f(top)}" width="${w + 2}" height="${f(h / 2 + 2)}"/></clipPath>
-        <g clip-path="url(#${id})"><path fill="${color}" fill-opacity=".34" d="${line}L${f(x(lt))} ${f(mid)}L${f(x(points[0][0]))} ${f(mid)}Z"/><path class="line" stroke="${color}" d="${line}"/></g>`;
+        <g clip-path="url(#${id})"><path fill="${color}" fill-opacity=".2" d="${line}L${f(x(lt))} ${f(mid)}L${f(x(points[0][0]))} ${f(mid)}Z"/><path class="line" stroke="${color}" d="${line}"/></g>`;
     }
 
     const lanes = { away: [], home: [] };
@@ -156,11 +158,15 @@ function build(model, W, H) {
     }
     for (const side of ["away", "home"]) {
       const cy = side === "away" ? LANE / 2 - 3 : m.top + h + LANE / 2 + 3;
-      for (const { e, p, at, cx } of spread(lanes[side], m.left - 4, W)) {
+      for (const { e, p, at, cx } of spread(lanes[side], m.left - 4, W - m.right + 14)) {
         out += `<path class="stem" d="M${f(cx)} ${f(cy + (side === "away" ? 8 : -8))}L${f(at)} ${f(y(p))}"/>`;
         out += badge(e, cx, cy, colors[side], colors[`${side}Ink`]);
       }
     }
+    // The leader's chance right now, tied to the end of the line.
+    const [side, share] = lp >= 0.5 ? ["away", percents(lp)[0]] : ["home", percents(lp)[1]];
+    const [tx, ty] = [W - TAG, y(lp)];
+    out += `<path class="lead" stroke="${colors[side]}" d="M${f(x(lt))} ${f(ty)}H${tx}"/><path fill="${colors[side]}" d="M${tx - 5} ${f(ty)}l7 -11H${W}v22H${tx + 2}z"/><text class="now" x="${tx + 23}" y="${f(ty + 5)}" text-anchor="middle" fill="${colors[`${side}Ink`]}">${esc(share)}</text>`;
     out += `<circle class="dot" cx="${f(x(lt))}" cy="${f(y(lp))}" r="6" fill="${lp >= 0.5 ? colors.away : colors.home}"/>`;
   } else {
     out += `<text class="none" x="${m.left + w / 2}" y="${m.top + h / 2 - 8}" text-anchor="middle">Loading the graph…</text>`;
@@ -171,11 +177,11 @@ function build(model, W, H) {
 function badge(e, cx, cy, fill, ink) {
   const f = (n) => n.toFixed(1);
   if (e.code === "MISS")
-    return `<g class="badge"><circle cx="${f(cx)}" cy="${f(cy)}" r="7" fill="#141c2b" stroke="${fill}" stroke-width="2"/><path d="M${f(cx - 2.5)} ${f(cy - 2.5)}l5 5m0-5l-5 5" stroke="#f3f6fb" stroke-width="1.5"/></g>`;
+    return `<g class="badge"><circle cx="${f(cx)}" cy="${f(cy)}" r="7" fill="${SURFACE}" stroke="${fill}" stroke-width="2"/><path d="M${f(cx - 2.5)} ${f(cy - 2.5)}l5 5m0-5l-5 5" stroke="#fafaf7" stroke-width="1.5"/></g>`;
   const wide = e.code.length > 2 ? 29 : 24;
   // Scores are filled pills. Turnovers are outlined boxes, so shape tells them apart too.
   const take = e.code === "INT" || e.code === "FUM" || e.code === "DN";
-  return `<g class="badge"><rect x="${f(cx - wide / 2)}" y="${f(cy - 8)}" width="${wide}" height="16" rx="${take ? 3 : 8}" fill="${take ? "#141c2b" : fill}"${take ? ` stroke="${fill}" stroke-width="2"` : ""}/><text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" fill="${take ? "#f3f6fb" : ink}">${e.code}</text></g>`;
+  return `<g class="badge"><rect x="${f(cx - wide / 2)}" y="${f(cy - 8)}" width="${wide}" height="16" rx="${take ? 3 : 8}" fill="${take ? SURFACE : fill}"${take ? ` stroke="${fill}" stroke-width="2"` : ""}/><text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" fill="${take ? "#fafaf7" : ink}">${e.code}</text></g>`;
 }
 
 // ---- Looking back in time: mouse, finger or arrow keys ----

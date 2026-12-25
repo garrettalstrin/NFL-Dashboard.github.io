@@ -1,7 +1,7 @@
 // Picks two team colors that show up on the dark background and can be told
 // apart, including by people who are color-blind.
 
-const SURFACE = "#141c2b";
+export const SURFACE = "#1c1d1b"; // the same as --card in style.css
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const gam = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const toRgb = (hex) => [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
@@ -60,7 +60,7 @@ function options(team) {
   const list = team.colors.map(clean).filter(Boolean);
   const vivid = (c) => Math.hypot(...lab(toRgb(c)).slice(1)) > 0.035;
   const sorted = [...list.filter(vivid), ...list.filter((c) => !vivid(c))];
-  return sorted.length ? sorted : ["#8fa3c4"];
+  return sorted.length ? sorted : ["#9a9c96"];
 }
 
 const cache = new Map();

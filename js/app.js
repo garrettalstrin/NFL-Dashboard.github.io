@@ -1,10 +1,10 @@
 // Loads data on a schedule and keeps the screen up to date.
-import * as data from "./data.js?v=da7c8343";
-import * as views from "./views.js?v=da7c8343";
-import { teamColors } from "./colors.js?v=da7c8343";
-import { drawChart } from "./chart.js?v=da7c8343";
-import { canSpoil, delayLine, holdBack } from "./delay.js?v=da7c8343";
-import { tradeFeed } from "./feed.js?v=da7c8343";
+import * as data from "./data.js?v=33d688f6";
+import * as views from "./views.js?v=33d688f6";
+import { teamColors } from "./colors.js?v=33d688f6";
+import { drawChart } from "./chart.js?v=33d688f6";
+import { canSpoil, delayLine, holdBack } from "./delay.js?v=33d688f6";
+import { tradeFeed } from "./feed.js?v=33d688f6";
 
 // How often to refresh, in seconds.
 const EVERY = {
@@ -317,7 +317,7 @@ function draw() {
     a.ariaCurrent = a.dataset.tab === (state.view === "live" ? "live" : "games") ? "page" : "false";
   const count = liveGames().length;
   put($("live-count"), count ? String(count) : "");
-  $("live-count").parentElement.ariaLabel = count ? `Live games, ${count} on now` : "Live games";
+  $("live-count").parentElement.ariaLabel = count ? `Live, ${count} on now` : "Live";
   $("week-bar").hidden = state.view !== "games";
   put($("week"), state.weeks.map((w, i) =>
     `<option value="${i}"${data.sameWeek(w, state.week) ? " selected" : ""}>${data.esc(w.label)}${w.dates ? ` · ${data.esc(w.dates)}` : ""}</option>`).join(""));
@@ -348,7 +348,7 @@ function drawLive() {
 
 function drawGame() {
   const g = find(state.id);
-  put($("page"), g ? views.gamePage(g) : '<p class="empty">That game is not in this week. <a href="#/games">See all games</a></p>');
+  put($("page"), g ? views.gamePage(g) : `<p class="empty">That game is not in this week.<a class="btn main" href="#/games">${views.icon("games")}See all games</a></p>`);
   drawOdds();
   drawDetails();
 }
@@ -356,6 +356,7 @@ function drawGame() {
 /** Everything that depends on the win odds. */
 function drawOdds() {
   if (state.view === "games") {
+    put(part($("page"), "stats"), views.highlights(state.games, state.chance));
     for (const el of document.querySelectorAll("[data-card]")) {
       const g = find(el.dataset.card);
       if (g) put(el, views.card(g, state.chance.get(g.id)));
@@ -371,7 +372,7 @@ function drawOdds() {
   }
 }
 
-/** Turns a new score gold for a few seconds, so a change is hard to miss. */
+/** Turns a new score orange for a few seconds, so a change is hard to miss. */
 function markScore(g, el) {
   const s = g && state.scored.get(g.id);
   const side = s && Date.now() < s.until ? s.side : "";
@@ -418,7 +419,8 @@ function drawStatus() {
   const el = $("status");
   el.classList.toggle("bad", !!state.problem);
   el.role = state.problem ? "alert" : null;
-  put(el, state.problem || (tv.seconds ? `TV delay ${tv.seconds} sec` : state.updated ? `Updated ${views.clockTime(state.updated)}` : ""));
+  put(el, state.problem ? views.icon("alert") + state.problem : tv.seconds ? `${views.icon("clock")}TV delay ${tv.seconds} sec`
+    : state.updated ? `<i></i><span class="wide">Updated </span>${views.clockTime(state.updated)}` : "");
 }
 
 // ---- What the person does ----
